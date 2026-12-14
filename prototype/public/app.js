@@ -46,7 +46,7 @@ function lesson(s){
  root.append(choices);
 }
 async function openLesson(id,mode){lesson(await api("start",{lessonId:id,mode}));}
-$("loginForm").addEventListener("submit",e=>{e.preventDefault();task(async()=>{key=$("key").value;try{config=await api("config");catalog=await api("curriculum");}catch(e){key="";throw e;}$("key").value="";$("login").hidden=true;$("app").hidden=false;setAi(config.liveAIEnabled?"Live hint selection enabled · cap "+config.dailyAICallLimit+" calls/day":"Authored-content mode · live AI not enabled");$("day").replaceChildren();for(const d of catalog.timetable){const opt=node("option","Week "+d.week+" · "+d.label);opt.value=String(d.day);$("day").append(opt);}drawSchedule();annual();show("today");});});
+$("loginForm").addEventListener("submit",e=>{e.preventDefault();task(async()=>{key=$("key").value;try{config=await api("config");catalog=await api("curriculum");}catch(e){key="";throw e;}$("key").value="";$("login").hidden=true;$("app").hidden=false;setAi(config.liveAIEnabled?"Live AI instruction enabled · cap "+config.dailyAICallLimit+" calls/day":"Authored-content mode · live AI not enabled");$("day").replaceChildren();for(const d of catalog.timetable){const opt=node("option","Week "+d.week+" · "+d.label);opt.value=String(d.day);$("day").append(opt);}drawSchedule();annual();show("today");});});
 document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>task(async()=>{const page=b.dataset.page;if(page==="progress")await progress();show(page);})));
 $("day").addEventListener("change",()=>{day=Number($("day").value);drawSchedule();$("prevDay").disabled=day===1;$("nextDay").disabled=day===20;});
 $("prevDay").addEventListener("click",()=>task(async()=>{day=Math.max(1,day-1);drawSchedule();}));
