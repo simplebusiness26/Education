@@ -1,5 +1,8 @@
 # Technical architecture and rationale
 
+## Immediate development scope
+The immediate prototype is the one-pupil, four-week investor demonstration in [INVESTOR-PROTOTYPE.md](INVESTOR-PROTOTYPE.md). The 180-pupil school simulation, capacity testing and full school portals are deferred to the next funded stage. Use authorised free inference with transparent quota/fallback behavior; production model and hardware requirements are not mandatory for the demo.
+
 ## System boundary
 School-managed pupil device (browser, headset, optional stylus) -> authenticated application/API -> input safety and modality processing -> deterministic lesson controller + curriculum retrieval + scoped pupil context -> model router -> academic verification and output safety -> approved response -> pupil UI and authorised progress record. Teacher controls and DSL escalation bypass normal lesson flow when appropriate. No direct client access to model servers, secrets or database administration.
 
