@@ -6,8 +6,12 @@ Shared product and engineering source of truth. England, Year 7 first, expanding
 
 **Delivery order:** founder/infrastructure AI builds a functional synthetic-data prototype first. Design collaborator and their AI redesign the working frontend after an explicit handover. Both use this repository; do not independently invent incompatible backends or product requirements.
 
+## Immediate milestone
+One fictional Year 7 pupil, a full-year curriculum overview and four weeks of working timetable-linked lessons, for adult investor demonstrations. No 180-pupil simulation or dedicated hardware now. [Investor prototype scope](docs/INVESTOR-PROTOTYPE.md) governs this stage.
+
 ## Read before working
 - [AGENTS.md](AGENTS.md): mandatory collaboration instructions.
+- [Investor prototype](docs/INVESTOR-PROTOTYPE.md): approved immediate scope and walkthrough.
 - [Product specification](docs/MASTER-SPECIFICATION.md): agreed end-state, pupil experience and requirements.
 - [Architecture](docs/ARCHITECTURE.md): models, infrastructure and why.
 - [API contract](docs/API-CONTRACT.md): proposed versioned integration boundary.
