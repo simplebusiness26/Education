@@ -1,0 +1,9 @@
+# Decision register
+
+Agreed direction from founder discussion: Year 7 first, 180 initial pupils, one new cohort annually; England; personalised curriculum and timetable-driven education; school-controlled professional AI, human oversight, 24/7 access with school policy and safeguarding; shared self-hosted models rather than one model/GPU per child; founder/infrastructure AI builds prototype first, collaborator designs working product afterwards; one shared repo; initial development £0; no real pupils in prototype.
+
+Proposed choices to evaluate: GPT-OSS 20B + 120B and safeguard models, Whisper, private TTS and vision; 80/20 routing; four RTX PRO 6000 Blackwell GPUs as benchmark target; stack in architecture; Oak/Wonde and existing device management/filtering; UK regional hosting; pricing/funding and certification targets. Not fixed procurement commitments or proven best models. Independent evidence may change choices with recorded rationale.
+
+Clarifications: original diagram is a concept, not proof of a school-ready or certified system. Human-like avatar and optional webcam are not required; avoid anthropomorphic dependency and surveillance. Always-on service does not mean full GPU fleet or live staff 24/7. Initial £1.15m upper estimate includes development, not annual recurring cost. Four GPUs cannot be guaranteed for 180 before test. School-hours rental estimates cannot support 24/7 assumptions without adjustment.
+
+New decisions: record date, author, status (proposed/approved/superseded), alternatives, rationale, affected files and tests; obtain agreement for product scope, spend, safety and role-boundary changes.
