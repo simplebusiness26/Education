@@ -2,6 +2,9 @@
 
 Read README and every file in docs before changing code. This repository is the shared truth, not individual chat histories. If specifications conflict, record the conflict in docs/DECISIONS.md and obtain founder agreement before changing a settled product requirement. Do not silently reinterpret the scope.
 
+## Immediate milestone (founder-approved)
+Read docs/INVESTOR-PROTOTYPE.md first for the current build scope. One fictional pupil, full Year 7 curriculum overview, four teaching weeks, genuine interactive instruction and persistent progress. No simulated school, 180 accounts, load testing or commercial integrations in this milestone. Full production specifications remain future targets. This scope supersedes earlier prototype counts.
+
 ## Ownership and sequence
 1. Founder + infrastructure AI own the initial functional prototype: application shell, API, data, AI routing, lesson controller, security, tests and deployment. Work on development/infrastructure; use feature branches when needed.
 2. Only after explicit prototype handover, design collaborator + their AI own visual design, interaction design, accessibility presentation and frontend improvements on development/frontend. They reuse the working API and test fixtures, do not replace it with mock-only behavior, and cannot weaken safety, permissions or learning controls. Backend changes require a coordinated PR.
