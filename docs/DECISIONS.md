@@ -1,6 +1,8 @@
 # Decision register
 
-Agreed direction from founder discussion: Year 7 first, 180 initial pupils, one new cohort annually; England; personalised curriculum and timetable-driven education; school-controlled professional AI, human oversight, 24/7 access with school policy and safeguarding; shared self-hosted models rather than one model/GPU per child; founder/infrastructure AI builds prototype first, collaborator designs working product afterwards; one shared repo; initial development £0; no real pupils in prototype.
+Agreed direction from founder discussion: Year 7 first, eventual initial school pilot of 180 pupils, one new cohort annually; England; personalised curriculum and timetable-driven education; school-controlled professional AI, human oversight, 24/7 access with school policy and safeguarding; shared self-hosted models rather than one model/GPU per child; founder/infrastructure AI builds prototype first, collaborator designs working product afterwards; one shared repo; initial development £0; no real pupils in prototype.
+
+2026-12-14 — APPROVED by founder: immediate prototype reduced to one fictional Year 7 pupil for adult investors, full-year curriculum overview and four weeks of detailed timetable-linked learning. No 180-pupil virtual school at this stage. See INVESTOR-PROTOTYPE.md. Supersedes previous prototype scope only, not long-term product vision or release gates. Founder develops functional demo first; collaborator designs after handover.
 
 Proposed choices to evaluate: GPT-OSS 20B + 120B and safeguard models, Whisper, private TTS and vision; 80/20 routing; four RTX PRO 6000 Blackwell GPUs as benchmark target; stack in architecture; Oak/Wonde and existing device management/filtering; UK regional hosting; pricing/funding and certification targets. Not fixed procurement commitments or proven best models. Independent evidence may change choices with recorded rationale.
 
