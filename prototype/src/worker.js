@@ -5,14 +5,16 @@ const MODEL = "@cf/openai/gpt-oss-20b";
 const headers = {"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"};
 const json = (data,status=200) => new Response(JSON.stringify(data),{status,headers});
 const bad = (message,status=400) => json({error:message},status);
-function authorised(request,env) {
-  const key=env.DEMO_ACCESS_KEY;
-  if(typeof key!=="string" || key.length<16) return false;
+async function authorised(request,env) {
   const value=request.headers.get("Authorization")||"";
-  const expected="Bearer "+key;
-  if(value.length!==expected.length) return false;
-  let difference=0;for(let i=0;i<expected.length;i++)difference|=value.charCodeAt(i)^expected.charCodeAt(i);
-  return difference===0;
+  if(!value.startsWith("Bearer ")||value.length>512)return false;
+  const key=value.slice(7);
+  if(key.length<16)return false;
+  const equals=(a,b)=>{if(typeof b!=="string"||a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0;};
+  if(typeof env.DEMO_ACCESS_KEY==="string"&&env.DEMO_ACCESS_KEY.length>=16&&equals(key,env.DEMO_ACCESS_KEY))return true;
+  if(!/^[a-f0-9]{64}$/.test(env.DEMO_ACCESS_KEY_HASH||"")&&!/^[a-f0-9]{64}$/.test(env.COMMISSION_HASH||""))return false;
+  const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(key))),n=>n.toString(16).padStart(2,"0")).join("");
+  return equals(digest,env.DEMO_ACCESS_KEY_HASH)||Date.now()<Number(env.COMMISSION_UNTIL||0)&&equals(digest,env.COMMISSION_HASH);
 }
 function enabled(env){return env.ENABLE_LIVE_AI==="true" && !!env.AI;}
 function safeSchedule(){return DATA.timetable;}
@@ -65,7 +67,7 @@ export class PupilState {
     const next=this.queue.then(()=>this.handle(req));this.queue=next.catch(()=>{});return next;
   }
   async handle(req){
-    if(!authorised(req,this.env))return bad("Investor demo access key required",401);
+    if(!await authorised(req,this.env))return bad("Investor demo access key required",401);
     const url=new URL(req.url),path=url.pathname,method=req.method;
     let state=await this.ctx.storage.get("state")||fresh();
     if(method==="GET"){
@@ -131,9 +133,9 @@ export class PupilState {
 export default {
  async fetch(request,env){
   const url=new URL(request.url);
-  if(url.pathname==="/healthz")return json({status:"ok",prototype:true});
+  if(url.pathname==="/healthz")return json({status:"ok",prototype:true,revision:env.ASTRA_REVISION||"local",liveAIEnabled:enabled(env)});
   if(url.pathname.startsWith("/api/")){
-    if(!authorised(request,env))return bad("Investor demo access key required",401);
+    if(!await authorised(request,env))return bad("Investor demo access key required",401);
     return env.PUPIL_STATE.get(env.PUPIL_STATE.idFromName("single-investor-demo-v1")).fetch(request);
   }
   return env.ASSETS.fetch(request);
