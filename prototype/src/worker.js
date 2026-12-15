@@ -8,14 +8,23 @@ import {TUTOR_VERSION,getProfile} from "./profiles.js";
 const headers={"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"};
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers});
 const bad=(error,status=400)=>json({error},status);
-const futureEnabled=env=>env.ENABLE_FUTURE_AI==="true"&&env.DEMO_FREE_PLAN_VERIFIED==="true"&&env.FUTURE_VERIFIED_DAY===new Date().toISOString().slice(0,10)&&typeof env.AI?.run==="function"&&Number.isInteger(Number(env.FUTURE_DAILY_UNITS))&&Number(env.FUTURE_DAILY_UNITS)>=12&&Number(env.FUTURE_DAILY_UNITS)<=80;
+const futureEnabled=env=>env.ENABLE_FUTURE_AI==="true"&&env.DEMO_FREE_PLAN_VERIFIED==="true"&&env.FUTURE_VERIFIED_DAY===new Date().toISOString().slice(0,10)&&typeof env.AI?.run==="function";
 // Only the native intra-Worker RPC path can pass this bounded admission record.
 const futureStatus=enabled=>json({enabled,practice:Object.values(practice).map(({id,title,subject})=>({id,title,subject}))});
 function routedFutureEnv(grant,env,inference){
- const valid=typeof inference==="function"&&grant&&typeof grant.day==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(grant.day)&&Number.isInteger(grant.limit)&&grant.limit>=12&&grant.limit<=80;
+ const valid=typeof inference==="function"&&grant&&typeof grant.day==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(grant.day);
  return {...env,AI:valid?{run:inference}:null,ENABLE_FUTURE_AI:valid?"true":"false",DEMO_FREE_PLAN_VERIFIED:valid?"true":"false",
-  FUTURE_VERIFIED_DAY:valid?grant.day:"",FUTURE_DAILY_UNITS:valid?String(grant.limit):"",ENABLE_FUTURE_ADVANCED_AI:valid&&grant.advanced===true?"true":"false"};
+  FUTURE_VERIFIED_DAY:valid?grant.day:"",ENABLE_FUTURE_ADVANCED_AI:valid&&grant.advanced===true?"true":"false"};
 }
+const futureQuotaHold="future-workers-ai-exhausted-utc";
+function workersAIErrorCode(error){
+ const allowed=new Set([3036,3040]);
+ const codes=[error?.internalCode,error?.code,error?.cause?.code,...(Array.isArray(error?.errors)?error.errors.slice(0,8).map(x=>x?.code):[])];
+ for(const raw of codes)if(allowed.has(Number(raw)))return Number(raw);
+ const m=String(error?.message??"").match(/^\s*(?:(?:InferenceUpstreamError|AiError|AIError):\s*)?(3036|3040)(?:\b|$)/i);
+ return m?Number(m[1]):null;
+}
+const quotaError=code=>Object.assign(Error(code),{code});
 export class PupilState {
  constructor(ctx,env){this.ctx=ctx;this.env=env;this.queue=Promise.resolve();this.demo=new DemoOrchestration(ctx.storage,env);}
  fetch(req){return this.enqueue(req,null,null);}
@@ -25,7 +34,24 @@ export class PupilState {
   const u=new URL(req.url),path=u.pathname,method=req.method;
   if(path==="/api/tutor/profiles"&&method==="GET")return json(publicProfiles());
   if(path.startsWith("/api/future/")){
-   const futureEnv=routedFutureEnv(grant,this.env,inference);
+   // Only the exact provider daily-limit error activates the UTC hold.
+   // Other 429s can be temporary; reads and deterministic assessment stay available.
+   let hold;
+   const run=typeof inference==="function"?async(model,args)=>{
+    hold??=this.ctx.storage.get(futureQuotaHold);
+    if(await hold===grant.day)throw quotaError("PROVIDER_QUOTA_EXHAUSTED");
+    try{return await inference(model,args);}catch(error){
+     const code=workersAIErrorCode(error);
+     if(code===3036){
+      hold=Promise.resolve(grant.day);
+      await this.ctx.storage.put(futureQuotaHold,grant.day);
+      throw quotaError("PROVIDER_QUOTA_EXHAUSTED");
+     }
+     if(code===3040)throw quotaError("PROVIDER_RATE_LIMIT");
+     throw error;
+    }
+   }:null;
+   const futureEnv=routedFutureEnv(grant,this.env,run);
    const session=req.headers.get("X-Demo-Session"),profile=getProfile(req.headers.get("X-Demo-Profile"));
    if(!profile||!/^[a-f0-9]{32}$/.test(session||""))return bad("Select a synthetic pupil.",403);
    const future=new ReviewedSession(this.ctx.storage,futureEnv,session,profile);
@@ -106,7 +132,7 @@ export default {async fetch(request,env){
    if(url.pathname==="/api/future/teacher")return target.fetch(request);
    return json({error:"Future teaching is currently unavailable. Classic remains available.",stage:"ingress-disabled"},503);
   }
-  const grant={day:env.FUTURE_VERIFIED_DAY,limit:Number(env.FUTURE_DAILY_UNITS),advanced:env.ENABLE_FUTURE_ADVANCED_AI==="true"};
+  const grant={day:env.FUTURE_VERIFIED_DAY,advanced:env.ENABLE_FUTURE_ADVANCED_AI==="true"};
   const allowed=new Set(["@cf/openai/gpt-oss-20b","@cf/meta/llama-guard-3-8b",...(env.ENABLE_FUTURE_ADVANCED_AI==="true"?["@cf/openai/gpt-oss-120b"]:[])]);
   const inference=async(model,params)=>{
    if(!futureEnabled(env)||!allowed.has(model))throw Error("Inference not admitted");

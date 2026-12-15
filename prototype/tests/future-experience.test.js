@@ -47,3 +47,39 @@ test("saved answer survives failed continuation, reload and stale replay",async(
  assert.equal(b.learning.attempts.length,2);
  assert.deepEqual(b.learning.reviews.map(x=>x.type),["service"]);
 });
+
+test("legacy 80 units do not cap Future; exact Workers AI exhaustion is operational and resets by UTC date",async()=>{
+ const {api,env,data}=fixture();
+ const today=new Date().toISOString().slice(0,10);
+ data.set("orch-quota-v1",{day:today,used:80,reservations:[]});
+ let v=await open(api);
+ assert.equal(v.status,200);
+ assert.equal(v.feedbackSource,"live-checked");
+ assert.equal(data.get("orch-quota-v1").used,80);
+ assert.equal((await api("state")).progress.aiToday,undefined);
+ v=await api("workspace",cmd(v,{action:{activityId:v.workspace.id,count:3}}));
+ v=await api("answer",cmd(v,{index:v.index,choice:"2/6",deferContinuation:true}));
+ assert.equal(v.pendingContinuation,true);
+ const normal=env.AI.run;
+ let upstreamCalls=0;
+ env.AI.run=async()=>{upstreamCalls++;throw Error("InferenceUpstreamError: 3040: temporarily busy")};
+ v=await api("continue",cmd(v));
+ assert.equal(v.outcome.code,"provider-rate-limit");
+ assert.equal(v.outcome.retryable,true);
+ assert.equal(data.has("future-workers-ai-exhausted-utc"),false);
+ env.AI.run=async()=>{upstreamCalls++;throw Error("3036: daily limit exhausted")};
+ v=await api("continue",cmd(v));
+ assert.equal(v.outcome.code,"provider-quota");
+ assert.equal(v.outcome.retryable,false);
+ assert.equal(data.get("future-workers-ai-exhausted-utc"),today);
+ const stopped=upstreamCalls;
+ v=await api("continue",cmd(v));
+ assert.equal(v.outcome.code,"provider-quota");assert.equal(upstreamCalls,stopped);
+ v=(await api("state")).lesson;
+ assert.equal(v.correct,1);assert.equal(v.pendingContinuation,true);
+ assert.ok([...data.values()].find(x=>x.learning).learning.reviews.every(r=>r.type==="service"));
+ data.set("future-workers-ai-exhausted-utc","2000-01-01"); // Both the new-day grant and UTC date are current in this fixture.
+ env.AI.run=normal;
+ v=await api("continue",cmd(v));
+ assert.equal(v.stage,"independent");assert.equal(v.pendingContinuation,false);assert.equal(v.correct,1);
+});
