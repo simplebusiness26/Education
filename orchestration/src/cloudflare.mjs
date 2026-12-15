@@ -19,7 +19,7 @@ export function createCloudflareProviders(binding,policy={}){
  if(p.kind!=="output"&&!(policy.generative===true&&p.kind==="input"))return "UNSAFE";
  const messages=p.kind==="input"?[{role:"user",content:p.text}]:[{role:"user",content:"Provide a professional age-appropriate learning hint."},{role:"assistant",content:p.text}];
  const r=await binding.run(MODELS.guard,{messages,max_tokens:64});
- return responseText(r).toLowerCase()==="safe"?"SAFE":"UNSAFE";
+ const label=responseText(r).toLowerCase();if(label==="safe")return "SAFE";if(/^unsafe(?:\s|$)/.test(label))return "UNSAFE";throw failure("INVALID_SCREEN_RESULT");
  }}}};
 }
 function signature(b,kind){
