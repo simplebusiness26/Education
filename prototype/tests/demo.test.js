@@ -62,7 +62,7 @@ test("public Worker routes and cross-origin protection",async()=>{
 
 test("Future investor access requires no password and retains the free budget gate",async()=>{
  const st=storage();let calls=0;
- const env={ENABLE_FUTURE_AI:"true",DEMO_FREE_PLAN_VERIFIED:"true",FUTURE_VERIFIED_DAY:new Date().toISOString().slice(0,10),FUTURE_DAILY_UNITS:"12",AI:{run:async()=>{calls++;throw Error("Read-only access must not call AI");}}};
+ const env={ENABLE_FUTURE_AI:"true",DEMO_FREE_PLAN_VERIFIED:"true",FUTURE_VERIFIED_DAY:new Date().toISOString().slice(0,10),AI:{run:async()=>{calls++;throw Error("Read-only access must not call AI");}}};
  const obj=new PupilState({storage:st},env);
  env.PUPIL_STATE={idFromName:n=>n,get:()=>obj};
  const get=(p,headers={})=>worker.fetch(new Request("https://demo.invalid"+p,{headers}),env);
@@ -74,9 +74,9 @@ test("Future investor access requires no password and retains the free budget ga
  assert.equal(calls,0);
  assert.equal((await get("/api/future/state",{...scope,"X-Demo-Profile":"unknown"})).status,403);
  env.FUTURE_DAILY_UNITS="1000";
- assert.equal((await (await get("/api/future/status")).json()).enabled,false);
- assert.equal((await get("/api/future/state",scope)).status,503);
- env.FUTURE_DAILY_UNITS="12";env.FUTURE_VERIFIED_DAY="2000-01-01";
+ assert.equal((await (await get("/api/future/status")).json()).enabled,true);
+ assert.equal((await get("/api/future/state",scope)).status,200);
+ env.FUTURE_VERIFIED_DAY="2000-01-01";
  assert.equal((await get("/api/future/state",scope)).status,503);
  env.FUTURE_VERIFIED_DAY=new Date().toISOString().slice(0,10);env.DEMO_FREE_PLAN_VERIFIED="false";
  assert.equal((await get("/api/future/state",scope)).status,503);

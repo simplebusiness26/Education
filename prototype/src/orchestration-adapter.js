@@ -83,7 +83,8 @@ export class DemoOrchestration{
  async quota(){const d=new Date(this.clock()).toISOString().slice(0,10);const q=await this.storage.get("orch-quota-v1");const legacy=await this.storage.get("state");const used=Math.max(q?.day===d?q.used:0,legacy?.ai?.date===d?legacy.ai.count||0:0);return {day:d,used,reservations:q?.day===d?q.reservations||[]:[]};}
  live(){return (this.generative?this.env.ENABLE_FUTURE_AI==="true"&&this.env.FUTURE_VERIFIED_DAY===new Date(this.clock()).toISOString().slice(0,10):this.env.ENABLE_LIVE_AI==="true")&&this.env.DEMO_FREE_PLAN_VERIFIED==="true"&&typeof this.env.AI?.run==="function";}
  async run(bundle,action,fields={},role="pupil"){
-  const configured=Number(this.env.FUTURE_DAILY_UNITS);const limit=this.generative&&Number.isInteger(configured)&&configured>=LIMIT&&configured<=80?configured:LIMIT;
+  // Classic keeps its existing limit; Future leaves daily admission to Workers AI.
+  const limit=LIMIT;
   const storage=this.storage,live=this.live(),advanced=live&&(this.generative?this.env.ENABLE_FUTURE_ADVANCED_AI==="true":this.env.ENABLE_ADVANCED_AI==="true");
   const personal=this.profile,preferences=bundle.preferences||personal?.preferences;
   const presentation=(topicId,e)=>({...teachingPlan(personal,preferences,topicId,e?.source==="synthetic-entry-diagnostic"?undefined:e),...(this.generative?this.context?.(bundle,topics[topicId]):{})});
@@ -95,6 +96,7 @@ export class DemoOrchestration{
     context:"Relevant analogies including games, learning adjustments, questions and rest requests are on task. Welfare takes priority."});
   }
   const engine=createOrchestrator({auth:{resolve:async token=>token==="demo-pupil"||token==="demo-staff"?{schoolId:SCHOOL,pupilId:this.pupilId,role:token==="demo-staff"?"teacher":"pupil"}:null},curriculum:{load:async(s,id)=>s===SCHOOL?objective(id,!!personal,this.generative):null},schedule:{authorise:async p=>p.schoolId===SCHOOL&&p.pupilId===this.pupilId&&(topicMap.has(p.objectiveId)||this.generative&&own(practice,p.objectiveId))&&["lesson","revision"].includes(p.mode)},store:{transact:async(scope,fn)=>{if(scope!==this.scope)throw err("ACCESS_DENIED");const x=await fn(copy(bundle.core));bundle.core=x.state;await storage.put(this.stateKey,bundle);return x.result;}},budget:{reserve:async r=>{
+   if(this.generative)return {ok:true}; // Per-turn validation and timing remain in the engine.
    const q=await this.quota(),k=r.requestId+"/"+r.ordinal;
    if(r.day!==q.day||q.used+r.units>limit||q.reservations.includes(k))return {ok:false};
    q.used+=r.units;q.reservations.push(k);await storage.put("orch-quota-v1",q);
@@ -140,7 +142,7 @@ export class DemoOrchestration{
   bundle.events=bundle.events.slice(-100);await this.storage.put(this.stateKey,bundle);
   return this.view(bundle,result);
  }
- async progress(bundle){const skills=Object.fromEntries(Object.entries(bundle.core.evidence).map(([k,e])=>[k,{...e,independentChecks:e.independent}]));const lessons=Object.entries({...bundle.archived,...(bundle.activeKey?{[bundle.activeKey]:{active:bundle.core.active}}:{})}).map(([id,v])=>({id,complete:v.active?.stage==="completed",stage:v.active?.stage}));return {revision:bundle.core.revision,skills,lessons,events:bundle.events.slice(-20),aiToday:(await this.quota()).used,orchestrationVersion:VERSION};}
+ async progress(bundle){const skills=Object.fromEntries(Object.entries(bundle.core.evidence).map(([k,e])=>[k,{...e,independentChecks:e.independent}]));const lessons=Object.entries({...bundle.archived,...(bundle.activeKey?{[bundle.activeKey]:{active:bundle.core.active}}:{})}).map(([id,v])=>({id,complete:v.active?.stage==="completed",stage:v.active?.stage}));return {revision:bundle.core.revision,skills,lessons,events:bundle.events.slice(-20),...(this.generative?{}:{aiToday:(await this.quota()).used}),orchestrationVersion:VERSION};}
  async reset(){const previous=await this.load();const core=initialState();core.revision=previous.core.revision+1;await this.storage.put(this.stateKey,{core,activeKey:null,archived:{},events:[],migrated:true,...(this.profile?{preferences:previous.preferences||this.profile.preferences,threads:{},threadOrder:[]}: {})});return {ok:true};}
 }
 
