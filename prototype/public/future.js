@@ -2,7 +2,7 @@ const el=id=>document.getElementById(id);
 const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;};
 let profile=null,session=null,lesson=null,periods=[],enabled=false,busy=false;
 const status=text=>el("futureStatus").textContent=text;
-const request=async(path,body)=>{const r=await fetch("/api/"+path,{method:body===undefined?"GET":"POST",headers:{"X-Future-Key":el("access").value,"X-Demo-Session":session||"","X-Demo-Profile":profile?.id||"",...(body===undefined?{}:{"Content-Type":"application/json"})},body:body===undefined?undefined:JSON.stringify(body),cache:"no-store"});const data=await r.json();if(!r.ok)throw Error(data.error||"Request failed");return data;};
+const request=async(path,body)=>{const r=await fetch("/api/"+path,{method:body===undefined?"GET":"POST",headers:{"X-Demo-Session":session||"","X-Demo-Profile":profile?.id||"",...(body===undefined?{}:{"Content-Type":"application/json"})},body:body===undefined?undefined:JSON.stringify(body),cache:"no-store"});const data=await r.json();if(!r.ok)throw Error(data.error||"Request failed");return data;};
 const run=async fn=>{if(busy)return;busy=true;try{await fn()}catch(e){status(e.message)}finally{busy=false}};
 function draw(d){
  if(!d)return null;
@@ -35,7 +35,7 @@ async function open(){const s=await request("future/start",{lessonId:el("schedul
 async function choose(p){if(!enabled){status("Future teaching is not activated. Classic remains available.");return;}profile=p;const state=await request("future/state");el("futureTitle").textContent=p.name+" · Future tutor";el("futureProfiles").hidden=true;el("futureLesson").hidden=false;el("conversation").replaceChildren();if(state.lesson){el("schedule").value=state.lesson.lessonId;show(state.lesson);}else show(null);}
 async function init(){try{
  session=localStorage.getItem("astra-future-session-v1");if(!/^[a-f0-9]{32}$/.test(session||"")){session=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,"0")).join("");localStorage.setItem("astra-future-session-v1",session);}
- const [data,config,catalog]=await Promise.all([request("tutor/profiles"),request("future/status"),request("curriculum")]);enabled=config.enabled===true;status(enabled?"Future live testing available to authorised adults.":"Future not activated · Classic remains available.");
+ const [data,config,catalog]=await Promise.all([request("tutor/profiles"),request("future/status"),request("curriculum")]);enabled=config.enabled===true;status(enabled?"Future teaching available. Choose a pupil.":"Future teaching is not currently available. You can still try Classic.");
  periods=catalog.timetable.flatMap(d=>d.lessons);for(const l of periods){const opt=node("option",l.id+" · "+(l.subject||l.title||l.topicId));opt.value=l.id;el("schedule").append(opt);}
  for(const p of data.profiles){const c=node("div",null,"profile-card"),b=node("button","Choose "+p.name);b.onclick=()=>run(()=>choose(p));c.append(node("h2",p.name),node("p",p.description),b);el("futureProfiles").append(c);}
  }catch(e){status("Unable to load Future: "+e.message)}}
