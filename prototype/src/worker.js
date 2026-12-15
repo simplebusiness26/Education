@@ -2,7 +2,7 @@ import {ReviewedSession} from "./interventions.js";
 import {practice} from "./continuity.js";
 import {DATA} from "./curriculum.js";
 import {DemoOrchestration,LIMIT} from "./orchestration-adapter.js";
-import {VERSION} from "../../orchestration/src/core.mjs";
+import {VERSION,serviceCode} from "../../orchestration/src/core.mjs";
 import {createTutor,publicProfiles} from "./personalised-tutor.js";
 import {TUTOR_VERSION,getProfile} from "./profiles.js";
 const headers={"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"};
@@ -50,9 +50,14 @@ export class PupilState {
     const raw=await req.text();if(raw.length>4096)return bad("Request too large",413);
     const body=JSON.parse(raw);if(!body||typeof body!=="object"||Array.isArray(body))return bad("Invalid request");
     if(path==="/api/future/start"){requested=body.lessonId;return json(await future.start(b,requested,"lesson"));}
-    if(["/api/future/workspace","/api/future/answer","/api/future/help","/api/future/human-help","/api/future/resume"].includes(path))return json(await future.action(b,path.slice("/api/future/".length),body));
+    if(["/api/future/workspace","/api/future/answer","/api/future/help","/api/future/human-help","/api/future/resume","/api/future/continue"].includes(path))return json(await future.action(b,path.slice("/api/future/".length),body));
     return bad("Not found",404);
-   }catch(e){await future.failed(e,requested);
+   }catch(e){
+    if(e.code==="ANSWER_FORMAT")return json({error:"Enter the missing top number, or the whole fraction with the denominator shown.",outcome:{kind:"local",code:"answer-format",retryable:true}},422);
+    if(e.code==="CONTINUATION_REQUIRED"||e.code==="NO_PENDING_CONTINUATION")return json({error:"Reopen your lesson to continue from your saved answer.",outcome:{kind:"local",code:"continuation-required",retryable:true}},409);
+    if(e.code==="STALE_REVISION"||e.code==="STALE_QUESTION")return json({error:"Your lesson has changed. Reopen it to see your saved work.",outcome:{kind:"local",code:"revision-conflict",retryable:true}},409);
+    if(["QUOTA_EXHAUSTED","PROVIDER_QUOTA_EXHAUSTED","PROVIDER_RATE_LIMIT","PROVIDER_TIMEOUT","TURN_TIMEOUT","OUTPUT_SAFETY_REJECTED","GENERATIVE_TEACHING_UNAVAILABLE","INVALID_SCREEN_RESULT"].includes(e.code)){const code=serviceCode(e);return json({error:code==="internal-cap"||code==="provider-quota"?"Our AI teaching allowance is used up for now. Your work is safe.":"I couldn’t prepare a checked explanation just now. Your work is safe.",outcome:{kind:"service",code,retryable:!["internal-cap","provider-quota"].includes(code)},...(["no-provider","provider-or-format","invalid-lesson-shape","academic-verification","output-safety","provider-timeout","invalid-generated-turn","invalid-generated-exercise","invalid-fraction-exercise","invalid-generated-diagram","missing-diagram","repeated-or-exhausted-exercise","explanation-not-changed","invalid-model-output"].includes(e.rejection)?{stage:e.rejection}: {})},409);}
+    await future.failed(e,requested);
     if(e.rejection&&["no-provider","provider-or-format","invalid-lesson-shape","academic-verification","output-safety","provider-timeout","invalid-generated-turn","invalid-generated-exercise","invalid-fraction-exercise","invalid-generated-diagram","missing-diagram","repeated-or-exhausted-exercise","explanation-not-changed"].includes(e.rejection))return json({error:"No verified AI teaching turn available. No lesson progress was changed.",stage:e.rejection},409);
     return bad(e.code==="QUOTA_EXHAUSTED"?"Teaching budget exhausted. Your existing work is safe.":e.code==="GENERATIVE_TEACHING_UNAVAILABLE"?"No verified AI teaching turn available. No lesson progress was changed.":e.code==="WELFARE_REVIEW_REQUIRED"?"Demonstration paused for welfare review. No live staff connected.":e.code==="COMPLETE_CURRENT_LESSON"?"Complete the current lesson before opening another.":"Unable to continue. Reopen the lesson or check your answer.",409);}
   }
