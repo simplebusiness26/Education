@@ -65,7 +65,7 @@ function briefing(state){
  current=state.lesson;show("briefing");
 }
 async function selectProfile(p){
- stopVoice();profile=p;restoreDrafts();current=null;$("lessonBody").replaceChildren();$("lessonPrefs").replaceChildren();$("helpArea").hidden=true;
+ stopVoice();interactive=false;goalRecords.clear();$("message").value="";$("learnMode").replaceChildren();profile=p;restoreDrafts();current=null;$("lessonBody").replaceChildren();$("lessonPrefs").replaceChildren();$("helpArea").hidden=true;
  $("lessonTitle").textContent="Open a timetable lesson";$("lessonMeta").textContent="";
  const state=await api("tutor/state");briefing(state);$("profilePicker").hidden=true;$("app").hidden=false;drawSchedule();annual();
 }
@@ -247,8 +247,56 @@ function liveDiagram(root,kind,v){
  return true;
 }
 
-function usesPictures(){
- try{return sessionStorage.getItem(draftKey()+":view")!=="words"}catch{return true}
+let interactive=false;
+const usesPictures=()=>interactive;
+function chooseView(start){
+ const dialog=node("dialog",undefined,"learn-choice");
+ dialog.setAttribute("aria-label","How would you like to learn?");
+ dialog.append(node("h2","How would you like to learn?"));
+ for(const [title,detail,pictures] of [
+  ["Standard","📖  Step by step, with examples",false],
+  ["Interactive","🧩  Tap, move and explore",true]
+ ]){
+  const pick=button(title,()=>{
+   dialog.close();
+   interactive=pictures;
+   return start();
+  },"secondary");
+  pick.append(node("small",detail));
+  dialog.append(pick);
+ }
+ dialog.append(button("Back",()=>dialog.close(),"secondary"));
+ dialog.onclose=()=>dialog.remove();
+ document.body.append(dialog);dialog.showModal();
+}
+function modeBar(s,stopped){
+ const bar=$("learnMode");
+ bar.hidden=!!stopped;bar.replaceChildren();
+ if(stopped)return;
+ for(const [title,pictures] of [["Standard",false],["Interactive",true]]){
+  const b=button(title,()=>{
+   const input=$("message"),draft=input.value;
+   interactive=pictures;lesson(s);
+   input.value=draft;
+   bar.querySelector('[aria-pressed=true]').focus();
+  },"secondary");
+  b.setAttribute("aria-pressed",String(interactive===pictures));bar.append(b);
+ }
+}
+function numberPad(root,input){
+ const pad=node("div",undefined,"number-pad");
+ for(const key of ["1","2","3","4","5","6","7","8","9","0",".","/","-","⌫"]){
+  const b=node("button",key,"secondary");b.type="button";
+  if(key==="⌫")b.setAttribute("aria-label","Delete last digit");
+  b.onclick=()=>{
+   const next=key==="⌫"?input.value.slice(0,-1):input.value+key;
+   if(next.length<=24&&/^[+-]?\d*([./]\d*)?$/.test(next)){
+    input.value=next;input.dispatchEvent(new Event("input"));
+   }
+  };
+  pad.append(b);
+ }
+ root.append(pad);
 }
 const activityDrafts=new Map();
 function draftKey(){return "astra-work:"+session+":"+profile.id;}
@@ -303,7 +351,7 @@ function interactiveActivity(root,s){
  (modelling?(draft.step?"First step":"Watch the order"):"Put in order");
  if(pictures){
   panel.classList.add("picture-mode");
-  heading.textContent=shortGoal;
+  heading.textContent=shortGoal||a.title;
  }
  heading.tabIndex=-1;
  panel.append(node("small",s.human?"TEACHER-LED PE · planning only":modelling?"1 · Watch me":"2 · Your turn","muted"),heading,...(pictures?[]:[node("p",instruction+cue+challenge)]),workspace,tools,status);
@@ -317,7 +365,14 @@ function interactiveActivity(root,s){
  const focus=[...workspace.querySelectorAll(selector)].indexOf(document.activeElement);
  saveDrafts();
  workspace.replaceChildren();
- if(pictures&&(a.kind==="sort"||a.kind==="sequence")){
+ if(!pictures&&a.kind==="pizza-sharing"&&s.flow&&!modelling&&!d.fullPizza){
+  const label=node("label","How many quarters will you share? ");
+  const select=node("select");
+  for(let n=0;n<=4;n++)select.append(new Option(String(n),String(n)));
+  select.value=String(d.shared.length);
+  select.onchange=()=>{d.shared=Array.from({length:Number(select.value)},(_,i)=>i);saveDrafts()};
+  label.append(select);workspace.append(label);
+ }else if(pictures&&(a.kind==="sort"||a.kind==="sequence")){
   pictureBoard(workspace,a,d,modelling,local,draw);
  }else if(a.kind==="pizza-sharing"&&s.flow&&!modelling&&!d.fullPizza){
  const tiles=node("div",undefined,"slice-tiles");
@@ -483,7 +538,8 @@ function follow(s,action,data){
  return api("tutor/"+action,{sessionId:s.id,revision:s.revision,...data}).then(lesson);
 }
 function questionCard(root,s){
- const form=node("form",undefined,"answer-card");
+ const form=node("form",undefined,interactive?"answer-card pick-cards":"answer-card");
+ const slot=node("output",undefined,"answer-slot");
  const field=node("fieldset"),legend=node("legend",s.question);
  field.append(legend);form.append(field);
  const draftId=s.id+":question:"+s.index;
@@ -493,11 +549,16 @@ function questionCard(root,s){
   for(let i=0;i<8;i++)blocks.append(node("span",undefined,i<4?"shaded":""));
   blocks.setAttribute("role","img");blocks.setAttribute("aria-label","Half of eight equal blocks shaded");field.append(blocks);
  }
+ if(interactive){
+  slot.textContent=selected?"Selected · "+selected:"Tap a card";
+  field.append(slot);
+ }
  for(const value of s.options){
   const label=node("label"),radio=node("input");
   radio.type="radio";radio.name="choice";radio.value=value;radio.required=true;
   radio.checked=selected===value;
-  radio.onchange=()=>{activityDrafts.set(draftId,value);saveDrafts()};
+  radio.onchange=()=>{slot.textContent="Selected · "+value;activityDrafts.set(draftId,value);saveDrafts()};
+  if(interactive)label.append(pictureIcon(["🔷","🟠","🟩","🟣"][s.options.indexOf(value)]||"◆"));
   label.append(radio,node("span",value));field.append(label);
  }
  const send=node("button","Send my answer","primary");
@@ -516,14 +577,6 @@ function tutorSettings(s){
  const panel=$("lessonPrefs");panel.replaceChildren();
  const options=node("details"),summary=node("summary","Pace & view");
  const controls=node("div",undefined,"controls");
- const pictures=usesPictures();
- for(const [title,value] of [["Pictures","pictures"],["Words","words"]]){
-  const b=button(title,()=>{
-   try{sessionStorage.setItem(draftKey()+":view",value)}catch{throw Error("Enable tab storage to switch views.")}
-   lesson(s);
-  },"secondary");
-  b.setAttribute("aria-pressed",String(pictures===(value==="pictures")));controls.append(b);
- }
  if(!s.human){
   for(const [key,labels] of [["format",formatLabels],["pace",paceLabels]]){
    const label=node("label",key==="format"?"Explanation":"Pace"),select=node("select");
@@ -548,9 +601,7 @@ function lesson(s){
  const numeric=!!s.question&&!s.options.length;
  const root=$("lessonBody"),input=$("message");
  const old=current;
- if(!pe&&old?.id===s.id&&old?.preferences?.format!==s.preferences?.format&&["text","pictures","interactive"].includes(s.preferences?.format)){
-  try{sessionStorage.setItem(draftKey()+":view",s.preferences.format==="text"?"words":"pictures")}catch{}
- }
+ modeBar(s,stopped);
  current=pe?null:s;
  if(old?.id!==s.id||old?.index!==s.index||stopped||pe)input.value="";
  if(numeric)input.value=activityDrafts.get(s.id+":number:"+s.index)||"";
@@ -592,18 +643,32 @@ function lesson(s){
  }else{
   const turns=s.turns||[];
   for(const [i,t] of turns.entries()){
-   const article=bubble(t.text,t.role);
+   const latest=i===turns.length-1;
+   const compact=interactive&&!stopped&&t.source==="authored-explanation"&&phase==="intro";
+   const article=bubble(compact?(f.goals[f.goal]||s.title):t.text,t.role);
+   if(compact){
+    const detail=node("details");detail.append(node("summary","Explain it"),node("p",t.text));article.append(detail);
+   }
+   if(interactive&&!stopped&&!latest)article.hidden=true;
+   if(compact&&latest&&t.diagram===undefined)showDiagram(article,s,f.goal);
    if(t.diagram!==undefined&&(f?.topic==="mathematics-1"||i===turns.length-1))showDiagram(article,s,t.diagram);
+  }
+  if(interactive&&!stopped&&turns.length>1){
+   const history=button("Earlier messages",()=>{
+    for(const el of root.querySelectorAll(".turn[hidden]"))el.hidden=false;
+    history.remove();root.scrollTop=0;
+   },"secondary");
+   root.prepend(history);
   }
   if(phase==="intro"||phase==="reflect"){
    if(phase==="reflect")bubble("Why does that work? Think it through or say it aloud. I won’t record or mark it.");
    const quick=node("div",undefined,"quick");
-   quick.append(button(phase==="intro"?"I understand":"Try on my own",()=>follow(s,"message",{message:"I understand"})),
+   quick.append(button(phase==="intro"?(interactive?"Let’s try":"I understand"):"Try on my own",()=>follow(s,"message",{message:"I understand"})),
     button("Explain differently",()=>follow(s,"message",{message:"Explain differently"}),"secondary"));
    root.append(quick);
   }else if(phase==="practice")interactiveActivity(root,s);
   else if(s.question){
-   if(numeric)bubble(s.question);
+   if(numeric){bubble(s.question);if(interactive)numberPad(root,input);}
    else questionCard(root,s);
   }else if(phase==="awaiting-help"){
    bubble("Lesson paused. Please talk to a trusted adult. No school staff are connected here.");
@@ -632,7 +697,9 @@ function lesson(s){
   root.scrollTop=Math.max(0,root.scrollTop+latest.getBoundingClientRect().top-root.getBoundingClientRect().top-10);
  }
 }
-async function openLesson(id,mode="lesson"){lesson(await api("tutor/start",{lessonId:id,mode,flowVersion:1}));}
+function openLesson(id,mode="lesson"){
+ chooseView(async()=>lesson(await api("tutor/start",{lessonId:id,mode,flowVersion:1})));
+}
 task(async()=>{
  try{session=localStorage.getItem("astra-demo-session-v1");}catch{}
  if(!/^[a-f0-9]{32}$/.test(session||"")){session=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,"0")).join("");try{localStorage.setItem("astra-demo-session-v1",session);}catch{}}
@@ -647,7 +714,7 @@ $("changeProfile").addEventListener("click",()=>task(async()=>{document.body.cla
 $("enterTimetable").addEventListener("click",()=>task(async()=>show("today")));
 $("compareLesson").addEventListener("click",()=>task(()=>openLesson("d1-p1","lesson")));
 $("preferencesForm").addEventListener("submit",e=>{e.preventDefault();task(()=>savePrefs({format:$("format").value,pace:$("pace").value}));});
-document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>task(async()=>{const page=b.dataset.page;if(page==="progress")await progress();if(page==="briefing"){briefing(await api("tutor/state"));return;}if(page==="lesson"){const s=(await api("tutor/state")).lesson;if(s)return s.flow||["paused","awaiting-help"].includes(s.stage)?lesson(s):openLesson(s.lessonId,s.mode);show("today");say("Pick a lesson first.");return;}show(page);})));
+document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>task(async()=>{const page=b.dataset.page;if(page==="progress")await progress();if(page==="briefing"){briefing(await api("tutor/state"));return;}if(page==="lesson"){const s=(await api("tutor/state")).lesson;if(s)return ["paused","awaiting-help"].includes(s.stage)?lesson(s):s.flow?chooseView(()=>lesson(s)):openLesson(s.lessonId,s.mode);show("today");say("Pick a lesson first.");return;}show(page);})));
 $("day").addEventListener("change",()=>{day=Number($("day").value);drawSchedule();$("prevDay").disabled=day===1;$("nextDay").disabled=day===20;});
 $("prevDay").addEventListener("click",()=>task(async()=>{day=Math.max(1,day-1);drawSchedule();}));
 $("nextDay").addEventListener("click",()=>task(async()=>{day=Math.min(20,day+1);drawSchedule();}));
@@ -665,4 +732,4 @@ $("helpForm").addEventListener("submit",e=>{
 });
 $("humanHelp").addEventListener("click",()=>task(async()=>{if(current)lesson(await api("tutor/human-help",{sessionId:current.id,revision:current.revision}));}));
 $("speak").addEventListener("click",()=>{if(current)readAloud(current.turns?.filter(x=>x.role==="tutor").at(-1)?.text||current.feedback,current.question||current.activity?.prompt||"");});
-$("reset").addEventListener("click",()=>task(async()=>{if(!window.confirm("Reset only this pupil’s synthetic learning record?"))return;await api("tutor/reset",{confirm:"RESET PROFILE"});goalRecords.clear();drawSchedule();activityDrafts.clear();saveDrafts();try{sessionStorage.removeItem(draftKey()+":view")}catch{}current=null;stopVoice();$("lessonPrefs").replaceChildren();$("lessonTitle").textContent="Open a timetable lesson";$("lessonMeta").textContent="";$("lessonBody").replaceChildren();$("helpArea").hidden=true;await progress();}));
+$("reset").addEventListener("click",()=>task(async()=>{if(!window.confirm("Reset only this pupil’s synthetic learning record?"))return;await api("tutor/reset",{confirm:"RESET PROFILE"});goalRecords.clear();$("learnMode").replaceChildren();drawSchedule();activityDrafts.clear();saveDrafts();try{sessionStorage.removeItem(draftKey()+":view")}catch{}current=null;stopVoice();$("lessonPrefs").replaceChildren();$("lessonTitle").textContent="Open a timetable lesson";$("lessonMeta").textContent="";$("lessonBody").replaceChildren();$("helpArea").hidden=true;await progress();}));
