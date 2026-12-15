@@ -96,6 +96,7 @@ export default {async fetch(request,env){
   if(request.method==="POST"&&request.headers.get("Origin")&&request.headers.get("Origin")!==url.origin)return bad("Cross-origin write denied",403);
   const target=env.PUPIL_STATE.get(env.PUPIL_STATE.idFromName("public-investor-demo-v2"));
   if(!url.pathname.startsWith("/api/future/"))return target.fetch(request);
+  if(!getProfile(request.headers.get("X-Demo-Profile"))||!/^[a-f0-9]{32}$/.test(request.headers.get("X-Demo-Session")||""))return bad("Select a synthetic pupil.",403);
   if(!futureEnabled(env)){
    if(url.pathname==="/api/future/teacher")return target.fetch(request);
    return json({error:"Future teaching is currently unavailable. Classic remains available.",stage:"ingress-disabled"},503);

@@ -216,3 +216,10 @@ test("a repeated model fraction becomes a fresh independently checked exercise",
  assert.match(v.question,/Complete 2\/3 = \?\/6/);
  assert.equal(calls.length,2);
 });
+
+test("unscoped Future reads are denied even with Future turned off",async()=>{
+ const {serve,env}=fixture();env.ENABLE_FUTURE_AI="false";
+ assert.equal((await serve(new Request("http://localhost/api/future/state"))).status,403);
+ assert.equal((await apiDisabled()).status,503);
+ async function apiDisabled(){return serve(new Request("http://localhost/api/future/state",{headers:{"X-Demo-Profile":"oliver","X-Demo-Session":"a".repeat(32)}}));}
+});
