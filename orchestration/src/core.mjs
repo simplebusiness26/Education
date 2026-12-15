@@ -72,8 +72,28 @@ function generatedActivity(v,o,stage,s){
   if(e.kind!=="choice"||Object.keys(e).sort().join(",")!=="answer,kind,options,prompt"||!safeText(e.prompt,400)||!Array.isArray(e.options)||e.options.length<3||e.options.length>5||!e.options.every(x=>safeText(x,100))||new Set(e.options).size!==e.options.length||!e.options.includes(e.answer))throw fail("INVALID_GENERATED_EXERCISE");
   q={type:"choice",prompt:e.prompt,options:[...e.options],answer:e.answer};
  }
- const signature=q.prompt.toLowerCase().replace(/\s+/g," ").trim();
- if((s.generatedSignatures||[]).includes(signature)||(s.generatedSignatures||[]).length>=60)throw fail("REPEATED_OR_EXHAUSTED_EXERCISE");
+ const used=s.generatedSignatures||[],sign=p=>p.toLowerCase().replace(/\s+/g," ").trim();
+ let signature=sign(q.prompt);
+ if(used.length>=60)throw fail("REPEATED_OR_EXHAUSTED_EXERCISE");
+ // Fractions have an exact mathematical generator. If the model repeats an exercise,
+ // keep its genuine explanation but select a fresh equivalent candidate for the same
+ // objective. Academic and safety checks below still evaluate the combined turn.
+ if(used.includes(signature)&&o.id==="mathematics-1"){
+  const avoid=new Set([q.answer]);
+  for(let multiplier=2;multiplier<=8&&used.includes(signature);multiplier++){
+   for(let denominator=3;denominator<=24&&used.includes(signature);denominator++){
+    for(let numerator=1;numerator<denominator&&used.includes(signature);numerator++){
+     if(numerator*2===denominator||avoid.has(numerator*multiplier))continue;
+     const d=v.diagram;
+     if(Number.isInteger(d?.selected)&&Number.isInteger(d?.parts)&&numerator*d.parts===denominator*d.selected)continue;
+     const prompt="Complete "+numerator+"/"+denominator+" = ?/"+denominator*multiplier+". Enter the missing numerator.";
+     if(used.includes(sign(prompt)))continue;
+     q={type:"numeric",prompt,answer:numerator*multiplier,tolerance:0};signature=sign(prompt);
+    }
+   }
+  }
+ }
+ if(used.includes(signature))throw fail("REPEATED_OR_EXHAUSTED_EXERCISE");
  let diagram=null;
  if(v.diagram!=null){
   const d=v.diagram;

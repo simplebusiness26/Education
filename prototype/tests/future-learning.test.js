@@ -192,3 +192,27 @@ test("live adapter proposes a fresh fractions task instead of copying a previous
  assert.match(prompt,/"kind":"equivalent-numerator","numerator":1,"denominator":4,"multiplier":2/);
  assert.match(prompt,/use the exact exercise integers/);
 });
+
+test("a repeated model fraction becomes a fresh independently checked exercise",async()=>{
+ const {api,env,calls}=fixture();
+ const original=env.AI.run;
+ let lastCandidate=null,reviews=0;
+ env.AI.run=async(model,options)=>{
+  const system=options.messages[0].content;
+  if(system.startsWith("Verify"))reviews++;
+  const result=await original(model,options);
+  if(!system.startsWith("You are a professional AI tutor"))return result;
+  const current=JSON.parse(result.response);
+  if(lastCandidate)current.exercise=lastCandidate;
+  lastCandidate=current.exercise;
+  return {response:JSON.stringify(current)};
+ };
+ let v=await api("start",{lessonId:"d1-p1"});
+ v=await api("help",action(v,{message:"Remember pictures for maths"}));
+ assert.equal(v.status,200);
+ assert.equal(v.feedbackSource,"live-checked");
+ assert.equal(reviews,2);
+ v=await api("workspace",work(v,{count:3}));
+ assert.match(v.question,/Complete 2\/3 = \?\/6/);
+ assert.equal(calls.length,2);
+});
