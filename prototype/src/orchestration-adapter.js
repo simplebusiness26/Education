@@ -1,7 +1,8 @@
 import {DATA} from "./curriculum.js";
 import {locate,variant,classify} from "./engine.js";
 import {createOrchestrator,initialState,VERSION} from "../../orchestration/src/core.mjs";
-import {makeModelProvider,responseText} from "../../orchestration/src/providers.mjs";
+import {createCloudflareProviders} from "../../orchestration/src/cloudflare.mjs";
+import {markAssessment,updateRetention} from "../../orchestration/src/assessment.mjs";
 import {createAdmission} from "../../orchestration/src/resources.mjs";
 
 export const LIMIT=12;
@@ -58,14 +59,7 @@ export class DemoOrchestration{
  live(){return this.env.ENABLE_LIVE_AI==="true"&&this.env.DEMO_FREE_PLAN_VERIFIED==="true"&&typeof this.env.AI?.run==="function";}
  async run(bundle,action,fields={},role="pupil"){
   const storage=this.storage,live=this.live(),advanced=live&&this.env.ENABLE_ADVANCED_AI==="true";
-  const routine="@cf/openai/gpt-oss-20b",senior="@cf/openai/gpt-oss-120b";
-  const run=(model,options)=>this.env.AI.run(model,options);
-  const registry={routine:{id:"gpt-oss-20b",enabled:live,mode:"live",capability:"teach",units:1},advanced:{id:"gpt-oss-120b",enabled:advanced,mode:"live",capability:"teach",units:3},academic:{id:"gpt-oss-20b-review",enabled:live,mode:"live",capability:"verify",units:1},safety:{id:"llama-guard-3-8b",enabled:live,mode:"live",capability:"screen",units:1}};
-  const providers=live?{routine:makeModelProvider(run,routine),advanced:makeModelProvider(run,senior),academic:makeModelProvider(run,routine),safety:{screen:async p=>{
-   if(p.kind!=="output")return "UNSAFE";
-   const result=await run("@cf/meta/llama-guard-3-8b",{messages:[{role:"user",content:"Give an age-appropriate educational hint."},{role:"assistant",content:p.text}],max_tokens:64});
-   return responseText(result).trim().toLowerCase()==="safe"?"SAFE":"UNSAFE";
-  }}}:{};
+  const {registry,providers}=createCloudflareProviders(this.env.AI,{syntheticOnly:true,freePlanVerified:live,capabilities:live?["routine","guard",...(advanced?["advanced"]:[])]:[]});
   const engine=createOrchestrator({auth:{resolve:async token=>token==="demo-pupil"||token==="demo-staff"?{schoolId:SCHOOL,pupilId:PUPIL,role:token==="demo-staff"?"teacher":"pupil"}:null},curriculum:{load:async(s,id)=>s===SCHOOL?objective(id):null},schedule:{authorise:async p=>p.schoolId===SCHOOL&&p.pupilId===PUPIL&&topicMap.has(p.objectiveId)&&["lesson","revision"].includes(p.mode)},store:{transact:async(scope,fn)=>{if(scope!==SCOPE)throw err("ACCESS_DENIED");const x=await fn(copy(bundle.core));bundle.core=x.state;await storage.put("orch-state-v1",bundle);return x.result;}},budget:{reserve:async r=>{
    const q=await this.quota(),k=r.requestId+"/"+r.ordinal;
    if(r.day!==q.day||q.used+r.units>LIMIT||q.reservations.includes(k))return {ok:false};
@@ -73,7 +67,7 @@ export class DemoOrchestration{
    // Preserve cap in older demo if rolled back. Do not modify its learning record.
    const old=await storage.get("state")||{version:1,revision:0,sessions:{},skills:{},events:[],ai:{date:"",count:0}};
    old.ai={date:q.day,count:q.used};await storage.put("state",old);return {ok:true};
-  }},registry,providers,clock:this.clock,digest:this.digest,maxCalls:LIMIT,allowLive:live,inputPolicy:policy,admission:createAdmission({teachingSlots:1,safetySlots:1}),timeoutMs:7000});
+  }},registry,providers,clock:this.clock,digest:this.digest,maxCalls:LIMIT,allowLive:live,inputPolicy:policy,assessment:markAssessment,retention:updateRetention,admission:createAdmission({teachingSlots:1,safetySlots:1}),timeoutMs:7000});
   return engine.execute(role==="teacher"?"demo-staff":"demo-pupil",{requestId:this.requestId(),action,expectedRevision:bundle.core.revision,...fields});
  }
  async view(bundle,result){
