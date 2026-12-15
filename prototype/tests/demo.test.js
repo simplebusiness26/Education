@@ -6,9 +6,10 @@ import worker,{PupilState} from "../src/worker.js";
 
 function storage(){const m=new Map();return {get:async k=>structuredClone(m.get(k)),put:async(k,v)=>m.set(k,structuredClone(v))};}
 const fixed=()=>Date.parse("2026-12-15T10:00:00Z");
+let fixtureSequence=0;
 function setup(env={},st=storage()){
- let n=0;
- const demo=new DemoOrchestration(st,env,{clock:fixed,digest:async()=> "a".repeat(64),requestId:()=> "fixture-"+(++n)});
+ let n=0;const prefix=++fixtureSequence;
+ const demo=new DemoOrchestration(st,env,{clock:fixed,digest:async()=> "a".repeat(64),requestId:()=> "fixture-"+prefix+"-"+(++n)});
  return {demo,st};
 }
 const correct=s=>s.options.find(x=>{const [a,b]=x.split("/").map(Number);return a*2===b;});
