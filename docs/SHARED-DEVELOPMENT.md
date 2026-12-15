@@ -158,3 +158,9 @@ PR #7 https://github.com/simplebusiness26/Education/pull/7 from development/jami
 - Branch: development/future-mode from b4444ed4c792e774413820163fb458aec0e6d0a5 (merged PR #7). No changes to Jamie's branches or existing release.
 - Scope: independent generative teaching engine, separate pupil state, guarded live GPT-OSS 20B/120B via existing Cloudflare binding, retain internal units and shared free quota, structured visual and exercise generation, evidence-controlled completion. Start with fractions then broaden curriculum.
 - No paid upgrades, additional providers, licence acceptance, real pupils or unverified deployment. Live inference stays off until free entitlement, quota and safety gates are verified. Coordinate frontend/API changes before merge; fixtures must be labelled.
+
+
+### 2026-12-15 — founder-future-mode-02
+- Status: initial source implementation only; not live. Branch development/future-mode commit 481f37cb7825bf5227e9433161f82d9527fc64a4; draft PR https://github.com/simplebusiness26/Education/pull/9. Acknowledges Jamie's PR #7 live checkpoint and preserves original release and state.
+- Added Classic picker Future link, separate Future profile preview, isolated guarded fractions turn schema/marking contract and tests. 12 direct V8 synthetic checks passed; native Node/browser not executed in this session. No real provider calls, no persistence or renderer wired yet; preview explicitly unavailable. No paid changes.
+- Next: verify free-plan/quota and competing workload pause through ClipMine; connect separate Future-only authorised state/API and existing GPT-OSS provider/safety/academic checks, render dynamic diagrams and exercises, complete four profile fractions walkthrough and Classic regressions, review and deploy. Full gates in branch docs/FUTURE-MODE.md. No changes to production or Jamie's branch.
