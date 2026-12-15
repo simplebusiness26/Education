@@ -59,6 +59,17 @@ async function runChecks(C,P){
  x=await h.go("pupil","start",0,{objectiveId:"fractions",mode:"lesson"});check("Unsafe model output withheld",x.feedback.source==="authored-fallback"&&x.feedback.reason==="output-safety-rejected");
  const j=fixture();j.providers.routine.teach=async()=>({text:"A false source.",sourceIds:["invented"]});
  x=await j.go("pupil","start",0,{objectiveId:"fractions",mode:"lesson"});check("Invented citation rejected, alternate provider used",x.execution.calls[1].role==="advanced"&&x.feedback.source==="fixture-checked");
+ const queued=fixture();
+ queued.registry.advanced.enabled=false;
+ let admit;
+ queued.ports.timeoutMs=8;
+ queued.ports.admission={run:async(_kind,start)=>{await new Promise(resolve=>{admit=resolve;});return start();}};
+ queued.restart();
+ x=await queued.go("pupil","start",0,{objectiveId:"fractions",mode:"lesson"});
+ check("Pending admission times out to reviewed fallback",x.feedback.source==="authored-fallback"&&!!admit);
+ admit();
+ await new Promise(resolve=>setImmediate(resolve));
+ check("Late admission cannot start a timed-out provider",queued.calls.length===0);
  const k=fixture();k.providers.academic.verify=async()=> "REJECT";x=await k.go("pupil","start",0,{objectiveId:"fractions",mode:"lesson"});check("Both models rejected -> fallback",x.feedback.source==="authored-fallback");
  const l=fixture({advanced:true});x=await l.go("pupil","start",0,{objectiveId:"fractions",mode:"lesson"});check("Advanced curriculum selects advanced model first",x.execution.calls[0].role==="advanced");
  const m=fixture();m.ports.curriculum.load=async()=>({...m.objective("schoolB","fractions")});await rejects("Cross-school curriculum denied",m.go("pupil","start",0,{objectiveId:"fractions",mode:"lesson"}),"CURRICULUM_NOT_APPROVED");

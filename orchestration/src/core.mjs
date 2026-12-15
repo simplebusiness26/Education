@@ -66,7 +66,19 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
  const reservation=await budget.reserve({day:today(clock()),schoolId:ctx.schoolId,pupilId:ctx.pupilId,units:meta.units,role,requestId:ctx.requestId,ordinal:trace.length,limit:maxCalls});
  if(!reservation?.ok)throw fail("QUOTA_EXHAUSTED");
  const entry={role,model:meta.id,mode:meta.mode,result:"failed"};trace.push(entry);
- let timer;let result;try{result=await Promise.race([(admission?admission.run(role==="safety"?"safety":"teaching",()=>p[method](clean(payload))):p[method](clean(payload))),new Promise((_,reject)=>{timer=setTimeout(()=>reject(fail("PROVIDER_TIMEOUT")),timeoutMs);})]);}finally{clearTimeout(timer);}entry.result="returned";
+ // A queued admission can complete after the caller has already fallen back.
+ // Never start the provider after that deadline. Calls already started retain
+ // admission until the provider settles; the reserved units are not refunded.
+ const expiresAt=performance.now()+timeoutMs;
+ let expired=false,timer,result;
+ const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>{expired=true;reject(fail("PROVIDER_TIMEOUT"));},timeoutMs);});
+ const start=()=>{
+  if(expired||performance.now()>=expiresAt)throw fail("PROVIDER_TIMEOUT");
+  return p[method](clean(payload));
+ };
+ try{result=await Promise.race([Promise.resolve().then(()=>admission?admission.run(role==="safety"?"safety":"teaching",start):start()),deadline]);}
+ finally{clearTimeout(timer);}
+ entry.result="returned";
  return {result,mode:meta.mode};
  };
  async function generate(o,q,plan,e,ctx,trace,reason){

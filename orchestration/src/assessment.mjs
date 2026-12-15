@@ -47,18 +47,25 @@ export function markAssessment(question,answer){
 }
 const DAY=86400000, INTERVALS=[1,3,7,14,30];
 export function updateRetention(previous,event){
- const p=previous||{version:1,independent:0,assisted:0,incorrect:0,streak:0,dueAt:null,lastAt:null,items:[],lastEventId:null};
- if(!event||!str(event.id,80)||!str(event.itemId,80)||!Number.isSafeInteger(event.at)||event.at<0||typeof event.correct!=="boolean"||typeof event.independent!=="boolean")throw err("INVALID_EVIDENCE");
+ const p=previous||{version:1,independent:0,assisted:0,incorrect:0,streak:0,dueAt:null,spacingDueAt:null,lastAt:null,items:[],lastEventId:null};
+ if(!event||!str(event.id,80)||!str(event.itemId,161)||!Number.isSafeInteger(event.at)||event.at<0||typeof event.correct!=="boolean"||typeof event.independent!=="boolean")throw err("INVALID_EVIDENCE");
  if(p.lastAt!==null&&event.at<p.lastAt)throw err("OUT_OF_ORDER_EVIDENCE");
  // Full durable idempotency belongs to the command/receipt store; bounded item history is not that store.
  if(p.lastEventId===event.id)return p;
  const next=JSON.parse(JSON.stringify(p));next.lastAt=event.at;next.lastEventId=event.id;
+ if(!Object.hasOwn(next,"spacingDueAt"))next.spacingDueAt=next.streak>0?next.dueAt:null;
  const old=next.items.find(x=>x.id===event.itemId);
- if(!event.correct){next.incorrect++;next.streak=0;next.dueAt=event.at+DAY;}
+ if(!event.correct){next.incorrect++;next.streak=0;next.spacingDueAt=null;next.dueAt=event.at+DAY;}
  else if(!event.independent){next.assisted++;next.dueAt=Math.min(next.dueAt??Infinity,event.at+DAY);}
  else if(!old||event.at-old.at>=DAY){
-  next.independent++;next.streak=Math.min(INTERVALS.length,next.streak+1);
-  next.dueAt=event.at+INTERVALS[next.streak-1]*DAY;
+  next.independent++;
+  // Distinct items can add independent evidence in one session. Only an
+  // initial success or a retrieval at/after its due date advances spacing.
+  if(next.spacingDueAt===null||event.at>=next.spacingDueAt){
+   next.streak=Math.min(INTERVALS.length,next.streak+1);
+   next.spacingDueAt=event.at+INTERVALS[next.streak-1]*DAY;
+   next.dueAt=next.spacingDueAt;
+  }
  }else{next.assisted++;next.dueAt=Math.min(next.dueAt??Infinity,event.at+DAY);}
  next.items=[...next.items.filter(x=>x.id!==event.itemId),{id:event.itemId,at:event.at}].slice(-100);
  return next;
