@@ -6,16 +6,24 @@ import {TUTOR_VERSION,getProfile} from "./profiles.js";
 const headers={"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"};
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers});
 const bad=(error,status=400)=>json({error},status);
+const futureEnabled=env=>env.ENABLE_FUTURE_AI==="true"&&env.DEMO_FREE_PLAN_VERIFIED==="true"&&env.FUTURE_VERIFIED_DAY===new Date().toISOString().slice(0,10)&&typeof env.AI?.run==="function"&&typeof env.FUTURE_ACCESS_HASH==="string"&&/^[a-f0-9]{64}$/.test(env.FUTURE_ACCESS_HASH);
+async function futureAccess(env,provided){
+ if(!futureEnabled(env)||typeof provided!=="string"||provided.length<24||provided.length>128)return false;
+ const bytes=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(provided)));
+ const hex=Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
+ let mismatch=0;for(let i=0;i<64;i++)mismatch|=hex.charCodeAt(i)^env.FUTURE_ACCESS_HASH.charCodeAt(i);
+ return mismatch===0;
+}
 export class PupilState {
  constructor(ctx,env){this.ctx=ctx;this.env=env;this.queue=Promise.resolve();this.demo=new DemoOrchestration(ctx.storage,env);}
  fetch(req){const next=this.queue.then(()=>this.handle(req));this.queue=next.catch(()=>{});return next;}
  async handle(req){
   const u=new URL(req.url),path=u.pathname,method=req.method;
   if(path==="/api/tutor/profiles"&&method==="GET")return json(publicProfiles());
-  if(path==="/api/future/status"&&method==="GET")return json({enabled:this.env.ENABLE_FUTURE_AI==="true"&&this.env.DEMO_FREE_PLAN_VERIFIED==="true"&&typeof this.env.AI?.run==="function"&&typeof this.env.FUTURE_ACCESS_KEY==="string"&&this.env.FUTURE_ACCESS_KEY.length>=24});
+  if(path==="/api/future/status"&&method==="GET")return json({enabled:futureEnabled(this.env)});
   if(path.startsWith("/api/future/")){
-   const key=this.env.FUTURE_ACCESS_KEY,provided=req.headers.get("X-Future-Key");
-   if(typeof key!=="string"||key.length<24||provided!==key)return bad("Future access is restricted to authorised adult testing.",403);
+   const provided=req.headers.get("X-Future-Key");
+   if(!await futureAccess(this.env,provided))return bad("Future access is restricted to authorised adult testing.",403);
    const session=req.headers.get("X-Demo-Session"),profile=getProfile(req.headers.get("X-Demo-Profile"));
    if(!profile||!/^[a-f0-9]{32}$/.test(session||""))return bad("Select a synthetic pupil.",400);
    const future=new DemoOrchestration(this.ctx.storage,this.env,{profile,stateKey:"future-v1:"+session+":"+profile.id,pupilId:"future-"+profile.id+"-"+session,generative:true});
@@ -27,7 +35,7 @@ export class PupilState {
     const raw=await req.text();if(raw.length>4096)return bad("Request too large",413);
     const body=JSON.parse(raw);if(!body||typeof body!=="object"||Array.isArray(body))return bad("Invalid request");
     if(path==="/api/future/start")return json(await future.start(b,body.lessonId,"lesson"));
-    if(["/api/future/answer","/api/future/help","/api/future/human-help"].includes(path))return json(await future.action(b,path.slice("/api/future/".length),body));
+    if(["/api/future/answer","/api/future/help","/api/future/human-help","/api/future/resume"].includes(path))return json(await future.action(b,path.slice("/api/future/".length),body));
     return bad("Not found",404);
    }catch(e){return bad(e.code==="QUOTA_EXHAUSTED"?"Teaching budget exhausted. Your existing work is safe.":e.code==="GENERATIVE_TEACHING_UNAVAILABLE"?"No verified AI teaching turn available. No lesson progress was changed.":e.code==="WELFARE_REVIEW_REQUIRED"?"Demonstration paused for welfare review. No live staff connected.":e.code==="COMPLETE_CURRENT_LESSON"?"Complete the current lesson before opening another.":"Unable to continue. Reopen the lesson or check your answer.",409);}
   }
@@ -65,7 +73,7 @@ export class PupilState {
 }
 export default {async fetch(request,env){
  const url=new URL(request.url);
- if(url.pathname==="/healthz")return json({status:"ok",prototype:true,publicDemo:true,tutorVersion:TUTOR_VERSION,revision:env.ASTRA_REVISION||"local",orchestrationVersion:VERSION,liveAIEnabled:env.ENABLE_LIVE_AI==="true"&&env.DEMO_FREE_PLAN_VERIFIED==="true"&&typeof env.AI?.run==="function"});
+ if(url.pathname==="/healthz")return json({status:"ok",prototype:true,publicDemo:true,tutorVersion:TUTOR_VERSION,revision:env.ASTRA_REVISION||"local",orchestrationVersion:VERSION,futureEnabled:futureEnabled(env),liveAIEnabled:env.ENABLE_LIVE_AI==="true"&&env.DEMO_FREE_PLAN_VERIFIED==="true"&&typeof env.AI?.run==="function"});
  if(url.pathname.startsWith("/api/")){
   if(request.method==="POST"&&request.headers.get("Origin")&&request.headers.get("Origin")!==url.origin)return bad("Cross-origin write denied",403);
   return env.PUPIL_STATE.get(env.PUPIL_STATE.idFromName("public-investor-demo-v2")).fetch(request);
