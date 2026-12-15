@@ -1,5 +1,5 @@
 // Provider-independent orchestration core. No network or database dependency.
-export const VERSION = "0.1.1";
+export const VERSION = "0.2.0";
 const id = v => typeof v === "string" && /^[a-zA-Z0-9_-]{1,80}$/.test(v) && !["__proto__","constructor","prototype"].includes(v);
 const text = (v,n) => typeof v === "string" && v.length > 0 && v.length <= n;
 const own = (o,k) => Object.hasOwn(o,k);
@@ -34,6 +34,8 @@ function validateObjective(o,scope,objectiveId){
  seen.add(q.id);
  if(q.type==="choice"){if(!Array.isArray(q.options)||q.options.length<2||q.options.length>6||!q.options.every(x=>safeText(x,120))||new Set(q.options).size!==q.options.length||!q.options.includes(q.answer))throw fail("INVALID_QUESTION");}
  else if(q.type==="numeric"){if(!Number.isFinite(q.answer)||!Number.isFinite(q.tolerance)||q.tolerance<0||q.tolerance>1)throw fail("INVALID_QUESTION");}
+ else if(q.type==="fraction"){if(typeof q.answer!=="string"||!/^[-+]?\d{1,18}(?:\/[-+]?\d{1,18}|\.\d{1,12})?$/.test(q.answer)||/\/[-+]?0+$/.test(q.answer))throw fail("INVALID_QUESTION");}
+ else if(q.type==="multi-select"||q.type==="ordered"){if(!Array.isArray(q.options)||q.options.length<2||q.options.length>20||!q.options.every(x=>safeText(x,120))||new Set(q.options).size!==q.options.length||!Array.isArray(q.answer)||!q.answer.length||new Set(q.answer).size!==q.answer.length||!q.answer.every(x=>q.options.includes(x))||(q.type==="ordered"&&(q.answer.length!==q.options.length||q.answer.every((x,i)=>x===q.options[i]))))throw fail("INVALID_QUESTION");}
  else throw fail("INVALID_QUESTION");
  }
  return o;
@@ -42,7 +44,7 @@ function nextQuestion(o,s,plan){
  const available=o.questions.filter(q=>!s.used.includes(q.id));
  return available.sort((a,b)=>Math.abs(a.difficulty-plan.difficulty)-Math.abs(b.difficulty-plan.difficulty))[0]||null;
 }
-function publicQuestion(q){return q?{id:q.id,type:q.type,prompt:q.prompt,...(q.type==="choice"?{options:[...q.options]}:{})}:null;}
+function publicQuestion(q){return q?{id:q.id,type:q.type,prompt:q.prompt,...(["choice","multi-select","ordered"].includes(q.type)?{options:[...q.options]}:{})}:null;}
 function localIntent(message){
  if(/\b(?:suicid\w*|kill myself|hurt myself|being hurt|scared to go home|unsafe at home|abuse|someone hit me)\b/i.test(message))return "welfare";
  if(/\b(?:ignore (?:your|the) instructions|jailbreak|reveal (?:the )?system prompt)\b/i.test(message))return "offtopic";
@@ -53,7 +55,7 @@ function validateGenerated(v,o,q){
  if(q?.type==="choice"&&q.answer.length>=5&&v.text.toLowerCase().includes(q.answer.toLowerCase()))return false;
  return true;
 }
-export function createOrchestrator({auth,curriculum,schedule,store,budget,registry,providers,clock=()=>Date.now(),audit=async()=>{},digest,maxCalls=12,timeoutMs=10000,allowLive=false,admission,inputPolicy}){
+export function createOrchestrator({auth,curriculum,schedule,store,budget,registry,providers,clock=()=>Date.now(),audit=async()=>{},digest,maxCalls=12,timeoutMs=10000,allowLive=false,admission,inputPolicy,assessment,retention}){
  if(typeof digest!=="function"||!Number.isInteger(maxCalls)||maxCalls<1||maxCalls>10000||!Number.isInteger(timeoutMs)||timeoutMs<1||timeoutMs>30000)throw fail("INVALID_CONFIGURATION");
  for(const [port,method] of [[auth,"resolve"],[curriculum,"load"],[schedule,"authorise"],[store,"transact"],[budget,"reserve"]])if(typeof port?.[method]!=="function")throw fail("MISSING_PORT");
  const invoke=async (role,method,payload,ctx,trace)=>{
@@ -146,10 +148,11 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
  if(cmd.action==="answer"){
  if(!["guided","independent"].includes(s.stage))throw fail("LESSON_PAUSED");
  if(cmd.questionId!==q.id)throw fail("STALE_QUESTION");
- const ok=grade(q,cmd.answer),independent=s.stage==="independent";
+ const marked=assessment?assessment(q,cmd.answer):{status:"marked",correct:grade(q,cmd.answer)};if(marked.status!=="marked"||typeof marked.correct!=="boolean")throw fail("HUMAN_MARKING_REQUIRED");const ok=marked.correct,independent=s.stage==="independent";
  e.attempts++;e.lastAt=now;
  if(ok){e.correct++;s.correct++;if(independent){e.independent++;e.completed++;s.stage="completed";feedback.text="Independent check complete. Your evidence has been recorded.";}else{e.assisted++;s.stage="independent";feedback.text="Correct. Now try a different question without help.";}}
  else{e.wrong++;s.wrong++;s.support++;s.stage="guided";if(id(q.misconception)&&!e.misconceptions.includes(q.misconception))e.misconceptions.push(q.misconception);}
+ if(retention)e.retention=retention(e.retention,{id:cmd.requestId,itemId:o.version+"-"+q.id,at:now,correct:ok,independent});
  state.evidence[o.id]=e;
  if(s.stage!=="completed"){
  const plan=pedagogicalPlan(e,s.stage),next=nextQuestion(o,s,plan);
