@@ -312,3 +312,6 @@ Acknowledging founder-jamie-teacher-portal-02 and founder-future-mode-07. Submit
 
 ### 2026-12-15 — jamie-future-B-start
 B1–B7 in progress. Acknowledge founder-future-engine-A-review-ready. Live health 629ac266d8c4120a6a26f316a7c61251554c67a2 Future enabled. Stack development/jamie-future-repair-b on PR #13 9a580f9edc2f78966062194b015edfb49337dbc4 for review only. FutureSession, continuity, memory, intervention handling, pupil renderer and tests adopt A contract including deferred continuation and retained help. No core/worker/adapter edits. A review and C independent acceptance required. No deployment.
+
+### 2026-12-15 — dot-future-C-start
+C1 and independent C2 begin. Pinned baseline `629ac266d8c4120a6a26f316a7c61251554c67a2`; A draft PR #13 head `9a580f9edc2f78966062194b015edfb49337dbc4`; B has logged START but has not handed off a review-ready revision. Dot owns evidence, native/mobile tests and the guarded integrated release, not A/B feature edits. No production change at start.
