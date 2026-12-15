@@ -1,3 +1,4 @@
+import {practice,topics} from "./continuity.js";
 import {DATA} from "./curriculum.js";
 import {locate,variant,classify} from "./engine.js";
 import {createOrchestrator,initialState,VERSION} from "../../orchestration/src/core.mjs";
@@ -13,7 +14,13 @@ const copy=v=>JSON.parse(JSON.stringify(v));
 const own=(x,k)=>Object.hasOwn(x,k);
 const keyPattern=/^(?:revision:)?d(?:[1-9]|1[0-9]|20)-p[1-5]$/;
 const topicMap=new Map(DATA.timetable.flatMap(d=>d.lessons).map(l=>[l.topicId,l]));
-function objective(topicId,personalised=false){
+function objective(topicId,personalised=false,future=false){
+ if(future&&own(practice,topicId)){
+  const t=practice[topicId];
+  return {id:t.id,schoolId:SCHOOL,version:"practice-v1",approved:true,subject:t.subject,title:t.title,complexity:"routine",
+   sources:[{id:"lesson-reference",version:"practice-v1",licence:"Original illustrative demo content",excerpt:t.fact}],
+   fallback:t.fact,questions:[{id:"example",type:"choice",prompt:t.question,answer:t.correct,options:[t.correct,...t.distractors],difficulty:2,hint:t.fact}]};
+ }
  const l=topicMap.get(topicId),t=DATA.topics[topicId];if(!l||!t||t.human)return null;
  const questions=[],seen=new Set();
  for(let i=0;i<8;i++){
@@ -79,27 +86,33 @@ export class DemoOrchestration{
   const configured=Number(this.env.FUTURE_DAILY_UNITS);const limit=this.generative&&Number.isInteger(configured)&&configured>=LIMIT&&configured<=80?configured:LIMIT;
   const storage=this.storage,live=this.live(),advanced=live&&(this.generative?this.env.ENABLE_FUTURE_ADVANCED_AI==="true":this.env.ENABLE_ADVANCED_AI==="true");
   const personal=this.profile,preferences=bundle.preferences||personal?.preferences;
-  const presentation=(topicId,e)=>teachingPlan(personal,preferences,topicId,e?.source==="synthetic-entry-diagnostic"?undefined:e);
+  const presentation=(topicId,e)=>({...teachingPlan(personal,preferences,topicId,e?.source==="synthetic-entry-diagnostic"?undefined:e),...(this.generative?this.context?.(bundle,topics[topicId]):{})});
   const support=personal?{initialEvidence:id=>baseline(personal,id),teachingContext:({objective,evidence})=>presentation(objective.id,evidence),guidePlan:(plan,{objective,evidence,stage})=>{if(stage!=="guided")return plan;const p=presentation(objective.id,evidence);const difficulty=p.level==="foundations"?1:p.level==="extension"||p.pace==="challenge"?3:2;return {...plan,difficulty};},authoredFallback:({objective,evidence,reason})=>explanation(DATA.topics[objective.id],presentation(objective.id,evidence),{intro:reason==="lesson-start",incorrect:reason==="incorrect-answer"||reason==="persistent-misconception"})}:{};
   const {registry,providers}=createCloudflareProviders(this.env.AI,{syntheticOnly:true,freePlanVerified:live,generative:this.generative,capabilities:live?["routine","guard",...(advanced?["advanced"]:[])]:[]});
-  const engine=createOrchestrator({auth:{resolve:async token=>token==="demo-pupil"||token==="demo-staff"?{schoolId:SCHOOL,pupilId:this.pupilId,role:token==="demo-staff"?"teacher":"pupil"}:null},curriculum:{load:async(s,id)=>s===SCHOOL?objective(id,!!personal):null},schedule:{authorise:async p=>p.schoolId===SCHOOL&&p.pupilId===this.pupilId&&topicMap.has(p.objectiveId)&&["lesson","revision"].includes(p.mode)},store:{transact:async(scope,fn)=>{if(scope!==this.scope)throw err("ACCESS_DENIED");const x=await fn(copy(bundle.core));bundle.core=x.state;await storage.put(this.stateKey,bundle);return x.result;}},budget:{reserve:async r=>{
+  if(this.generative&&providers.intent){
+   const screen=providers.intent.screen;
+   providers.intent.screen=p=>screen({...p,objective:topics[bundle.core.active?.objectiveId]?.title,
+    context:"Relevant analogies including games, learning adjustments, questions and rest requests are on task. Welfare takes priority."});
+  }
+  const engine=createOrchestrator({auth:{resolve:async token=>token==="demo-pupil"||token==="demo-staff"?{schoolId:SCHOOL,pupilId:this.pupilId,role:token==="demo-staff"?"teacher":"pupil"}:null},curriculum:{load:async(s,id)=>s===SCHOOL?objective(id,!!personal,this.generative):null},schedule:{authorise:async p=>p.schoolId===SCHOOL&&p.pupilId===this.pupilId&&(topicMap.has(p.objectiveId)||this.generative&&own(practice,p.objectiveId))&&["lesson","revision"].includes(p.mode)},store:{transact:async(scope,fn)=>{if(scope!==this.scope)throw err("ACCESS_DENIED");const x=await fn(copy(bundle.core));bundle.core=x.state;await storage.put(this.stateKey,bundle);return x.result;}},budget:{reserve:async r=>{
    const q=await this.quota(),k=r.requestId+"/"+r.ordinal;
    if(r.day!==q.day||q.used+r.units>limit||q.reservations.includes(k))return {ok:false};
    q.used+=r.units;q.reservations.push(k);await storage.put("orch-quota-v1",q);
    // Preserve cap in older demo if rolled back. Do not modify its learning record.
    const old=await storage.get("state")||{version:1,revision:0,sessions:{},skills:{},events:[],ai:{date:"",count:0}};
    old.ai={date:q.day,count:q.used};await storage.put("state",old);return {ok:true};
-  }},registry,providers,clock:this.clock,digest:this.digest,maxCalls:limit,allowLive:live,generative:this.generative,inputPolicy:this.generative?message=>{const intent=classify(message);return intent==="help"?null:intent;}:policy,...support,assessment:markAssessment,retention:updateRetention,admission:createAdmission({teachingSlots:1,safetySlots:1}),timeoutMs:this.generative?25000:7000});
+  }},registry,providers,clock:this.clock,digest:this.digest,maxCalls:limit,allowLive:live,generative:this.generative,inputPolicy:this.generative?message=>{const intent=classify(message);return intent==="welfare"||intent==="integrity"?intent:null;}:policy,...support,assessment:markAssessment,retention:updateRetention,admission:createAdmission({teachingSlots:1,safetySlots:1}),timeoutMs:this.generative?25000:7000});
   return engine.execute(role==="teacher"?"demo-staff":"demo-pupil",{requestId:this.requestId(),action,expectedRevision:bundle.core.revision,...fields});
  }
  async view(bundle,result){
   const k=bundle.activeKey;if(!k||!result.session)return null;
-  const l=locate(DATA,k.replace(/^revision:/,"")),t=DATA.topics[l.topicId],s=result.session;
+  const l=this.lesson(k.replace(/^revision:/,"")),t=topics[l.topicId],s=result.session;
   const e=result.evidence[t.id];
   return {id:k,lessonId:l.id,mode:s.mode,subject:t.subject,title:t.title,fact:t.fact,sourceUrl:t.source,stage:s.stage==="awaiting-teacher"?"awaiting-help":s.stage,exhausted:s.exhausted===true,welfarePause:s.stage==="awaiting-teacher",index:s.question?.id||null,questionType:s.question?.type||null,question:s.question?.prompt||null,options:s.question?.options||[],attempts:s.correct+s.wrong,correct:s.correct,wrong:s.wrong,feedback:result.feedback.text,feedbackSource:result.feedback.source,...(this.generative?{diagram:result.feedback.diagram||null,interaction:s.question?.interaction||null,execution:result.execution}:{}),aiStatus:result.feedback.reason||null,complete:s.stage==="completed",previous:e?{correct:e.correct,wrong:e.wrong}:null,revision:result.revision,orchestrationVersion:VERSION};
  }
+ lesson(id){return this.generative&&own(practice,id)?practice[id]:locate(DATA,id);}
  async start(bundle,id,mode){
-  const l=locate(DATA,id);if(!l||!["lesson","revision"].includes(mode))throw err("INVALID_LESSON");
+  const l=this.lesson(id);if(!l||!["lesson","revision"].includes(mode))throw err("INVALID_LESSON");
   if(bundle.core.active?.stage==="awaiting-teacher"&&bundle.activeKey!==(mode==="revision"?"revision:":"")+id)throw err("WELFARE_REVIEW_REQUIRED");
   const k=(mode==="revision"?"revision:":"")+id;
   if(this.generative&&bundle.activeKey&&bundle.activeKey!==k&&bundle.core.active&&bundle.core.active.stage!=="completed")throw err("COMPLETE_CURRENT_LESSON");
@@ -111,11 +124,11 @@ export class DemoOrchestration{
   const result=await this.run(bundle,"start",{objectiveId:l.topicId,mode});return this.view(bundle,result);
  }
  async action(bundle,path,body){
-  if(!keyPattern.test(body.sessionId||"")||body.sessionId!==bundle.activeKey||body.revision!==bundle.core.revision)throw err("STALE_REVISION");
+  if(!(keyPattern.test(body.sessionId||"")||this.generative&&own(practice,body.sessionId))||body.sessionId!==bundle.activeKey||body.revision!==bundle.core.revision)throw err("STALE_REVISION");
   let result;
   if(path==="answer"){if(typeof body.index!=="string"||typeof body.choice!=="string")throw err("INVALID_ANSWER");const before=bundle.core.active.wrong;result=await this.run(bundle,"answer",{questionId:body.index,answer:body.choice});bundle.events.push({lessonId:bundle.activeKey,outcome:result.session.wrong>before?"incorrect":"correct",at:new Date(this.clock()).toISOString()});}
   else if(path==="help"){if(typeof body.message!=="string"||body.message.length>300)throw err("INVALID_COMMAND");
-   const next=this.generative&&bundle.preferences?preferenceIntent(body.message,bundle.preferences):null;
+   const next=this.generative&&!this.context&&bundle.preferences?preferenceIntent(body.message,bundle.preferences):null;
    const previous=bundle.preferences;if(next)bundle.preferences=next;
    result=await this.run(bundle,"help",{message:body.message});
    if(next&&result.feedback.source!=="live-checked"){bundle.preferences=previous;await this.storage.put(this.stateKey,bundle);}
