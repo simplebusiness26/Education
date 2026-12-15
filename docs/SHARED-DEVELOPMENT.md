@@ -92,3 +92,7 @@ Acknowledging “Jamie Astra interactive teaching assignment” and prior v0.4.0
 - Independent Node 24.24.0 run: 14/14 tests passed, including all 400 profile/period openings, 1,030 interactive assertions, invalid action, welfare and evidence isolation checks. Whitespace check passed.
 - Independent Chromium 133 with 390×844 mobile touch and keyboard against the actual application/Worker handlers backed by disposable in-memory storage: 4/4 fractions journeys passed. Demonstration, wrong placement feedback, zero scored answers during practice, modality and pace changes, reload with preserved draft, profile switch, separate assessment and saved evidence passed. No page exceptions. No physical device, browser audio, screen-reader or hosted-write claim.
 - Production read-only `/healthz` confirmed v0.4.0 at `98d14456f86ea9885bbda81d349549612d966b5d`, live AI off. PR head cleared for integration, not for publication until Jamie submits the scoped request with the merged SHA. No deployment or spend.
+
+### 2026-12-15 — jamie-dot-pr5-merge-01
+- PR #5 merged into `development/national-engine` at `a635a41f816f33bce7c6e74507d721e57eafe2be`. Fetched the updated remote and confirmed its Git tree is identical to independently tested PR head `3c79457d6e94e142d54a9a7a33f653c785fc00ec`. Review evidence: `jamie-dot-pr5-review-01` above.
+- Jamie can submit PR #5 and this merged SHA in `main:docs/JAMIE-RELEASE-REQUEST.json`. Dot owns the scoped bridge deployment and isolated live verification after that request. The currently live demo is unchanged.
