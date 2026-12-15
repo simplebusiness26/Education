@@ -21,8 +21,9 @@ export function createPostgresStore(pool,initial){
  const found=await c.query("SELECT revision,state FROM astra_engine.pupil_state WHERE school_id=$1 AND pupil_id=$2",[school,pupil]);
  const before=found.rows[0],state=before?copy(before.state):initial();
  if(before&&asCount(before.revision)!==state.revision)throw error("STATE_REVISION_MISMATCH");
+ const priorRevision=state.revision;
  const result=await fn(state);
- if(!result?.state||!Object.hasOwn(result,"result")||!Number.isSafeInteger(result.state.revision)||result.state.revision<state.revision)throw error("INVALID_STATE");
+ if(!result?.state||!Object.hasOwn(result,"result")||!Number.isSafeInteger(result.state.revision)||result.state.revision<priorRevision)throw error("INVALID_STATE");
  // Extract only structured referral markers; delivery is restricted and separately audited.
  for(const e of result.state.outbox||[]){
  if(!valid(e.id)||e.kind!=="restricted-welfare-referral"||!valid(e.objectiveId)||!Number.isSafeInteger(e.createdAt))throw error("INVALID_REFERRAL");
