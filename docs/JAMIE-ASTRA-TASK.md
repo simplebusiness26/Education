@@ -1,6 +1,9 @@
 # Jamie's Astra — interactive teaching experience
 **Status: founder authorised; ready to implement.** 15 December 2026.
 
+## Latest founder direction — 03:02 UTC, 15 December 2026
+**Priority: conversation-first child UI and evidence-led lesson progression.** Read [CONVERSATION-FIRST-UX.md](CONVERSATION-FIRST-UX.md) before continuing. This supersedes any earlier layout or feature priority that conflicts with a single uncluttered tutor conversation. Preserve completed work, but integrate demonstrations into the tutor's flow rather than expose them as a dashboard. The founder wants to speak naturally to the tutor, see one activity when appropriate, submit it clearly, receive feedback, prove understanding, move to the next concept, and receive a completion result. Coordinate any lesson-controller/API changes with founder-side engineering and Dot; do not duplicate concurrent branches.
+
 ## Objective
 Transform the existing Astra Learn investor prototype into a genuinely interactive, one-to-one educational experience. The founder says the present experience still feels like an assignment platform. Adding more quizzes or standalone exercises is not the solution. The tutor and interactive workspace must operate together as one experience.
 
