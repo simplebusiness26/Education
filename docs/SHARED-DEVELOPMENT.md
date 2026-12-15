@@ -42,3 +42,9 @@ Copy this structure for every new entry; append below existing entries.
 - Branch: development/national-engine; ClipMine direct bridge inspection only until gates pass. No frontend edits, no API contract changes without coordination.
 - Scope: exact-source regression, provider entitlement and response validation, disposable PostgreSQL stress/recovery, synthetic media feasibility, and investor-demo evidence.
 - Constraints: £0, preserve public demo and existing state, no licence acceptance, no real pupils. All mocked results will be explicitly distinguished from production evidence.
+
+### 2026-12-15 — founder-personalised-tutor-01
+- Author/team: founder AI, requirements coordination.
+- Status: in progress; founder revised investor demonstration to four synthetic pupil profiles, individually differentiated starting evidence, preferences, accommodations and teacher-led conversational lessons. No real pupils or additional spend.
+- Scope: canonical main README/specification, API proposal and shared log only. Do not interrupt independent testing on development/national-engine or design work on development/frontend. Acknowledge independent-national-engine-01 and preserve all test evidence and the existing live release.
+- Next: coordinate backend contract and frontend design against the new requirements; implementation and deployment require reviewed integration. No claim that the new experience is already live.
