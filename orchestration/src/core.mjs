@@ -134,21 +134,26 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
  async function generateLesson(o,s,plan,e,ctx,trace,reason,message=null){
   const stage=s.stage,context={generative:true,objective:o.title,objectiveId:o.id,subject:o.subject,sources:o.sources.map(({id,excerpt})=>({id,excerpt})),stage,strategy:plan.strategy,difficulty:plan.difficulty,reason,evidence:{attempts:e?.attempts||0,wrong:e?.wrong||0,independent:e?.independent||0},previous:s.generatedQuestion?{prompt:s.generatedQuestion.prompt,text:s.generatedText,diagram:s.generatedDiagram}:null,usedPrompts:(s.generatedSignatures||[]).slice(-12),previousOutcome:s.lastOutcome||null,...(message?{pupilMessage:message}:{})};
   if(typeof teachingContext==="function")context.presentation=teachingContext({objective:o,plan,evidence:e,reason});
+  let rejection="no-provider";
   for(const role of selectRoute({plan,objective:o,reason:reason==="help"&&s.generatedQuestion?"generative-clarification":reason,registry})){
    try{
+    rejection="provider-or-format";
     const g=await invoke(role,"teach",context,ctx,trace);
+    rejection="invalid-lesson-shape";
     const candidate=generatedActivity(g.result,o,stage,s);
     if(reason==="help"&&((s.generatedDiagram&&candidate.diagram?.kind===s.generatedDiagram.kind)||candidate.text.trim().toLowerCase()===s.generatedText?.trim().toLowerCase()))throw fail("EXPLANATION_NOT_CHANGED");
+    rejection="academic-verification";
     const verification=await invoke("academic","verify",{...context,candidate,answer:candidate.question.answer},ctx,trace);
     if(verification.result!=="PASS")continue;
+    rejection="output-safety";
     const guard=await invoke("safety","screen",{kind:"output",text:JSON.stringify({text:candidate.text,diagram:candidate.diagram,question:publicQuestion(candidate.question)})},ctx,trace);
     if(guard.result!=="SAFE")throw fail("OUTPUT_SAFETY_REJECTED");
     const modes=[g.mode,verification.mode,guard.mode];
     s.generatedSignatures=[...(s.generatedSignatures||[]),candidate.signature];s.generatedQuestion=candidate.question;s.questionId=candidate.question.id;s.used.push(s.questionId);s.generatedText=candidate.text;s.generatedDiagram=candidate.diagram;s.generatedSource=modes.every(x=>x==="live")?"live-checked":"fixture-checked";
     return {question:candidate.question,feedback:{text:stage==="independent"?"Try this new question independently.":candidate.text,diagram:candidate.diagram,source:modes.every(x=>x==="live")?"live-checked":"fixture-checked",sourceIds:candidate.sourceIds,reason:role}};
-   }catch(error){if(["QUOTA_EXHAUSTED","OUTPUT_SAFETY_REJECTED"].includes(error.code))throw error;}
+   }catch(error){if(error.code==="QUOTA_EXHAUSTED")throw error; if(error.code==="OUTPUT_SAFETY_REJECTED")throw Object.assign(error,{rejection});if(error.code==="PROVIDER_TIMEOUT")rejection="provider-timeout";}
   }
-  throw fail("GENERATIVE_TEACHING_UNAVAILABLE");
+  throw Object.assign(fail("GENERATIVE_TEACHING_UNAVAILABLE"),{rejection});
  }
  async function execute(credential,cmd){
  if(!cmd||!id(cmd.requestId)||!["start","answer","help","pause","resume","end","status"].includes(cmd.action))throw fail("INVALID_COMMAND");

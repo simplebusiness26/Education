@@ -132,3 +132,16 @@ test("subject preferences survive actual lesson transitions and apply before gen
  assert.equal(calls.at(-1).presentation.pace,"standard");
  assert.equal((await api("state")).lesson.plan.format,"pictures");
 });
+
+test("GPT-OSS uses ordinary messages and accepts only a candidate for existing validation",async()=>{
+ const {makeModelProvider}=await import("../../orchestration/src/providers.mjs");
+ const candidate={text:"A half is two of four equal parts",sourceIds:["lesson-reference"],diagram:null,exercise:{}};
+ const p=makeModelProvider(async(model,input)=>{assert.equal(input.response_format,undefined);return {response:candidate};},"@cf/openai/gpt-oss-20b");
+ assert.deepEqual(await p.teach({generative:true}),candidate);
+ const provider=makeModelProvider(async()=>({choices:[{message:{content:"` ` `json\n".replaceAll(" ","")+JSON.stringify(candidate)+"\n` ` `".replaceAll(" ","")}}]}),"@cf/openai/gpt-oss-20b");
+ assert.deepEqual(await provider.teach({generative:true}),candidate);
+ const {api,env}=fixture();env.reject=true;
+ const denied=await api("start",{lessonId:"d1-p1"});
+ assert.equal(denied.status,409);assert.equal(denied.stage,"academic-verification");
+ assert.equal((await api("state")).lesson,null);
+});

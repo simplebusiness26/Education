@@ -43,7 +43,9 @@ export class PupilState {
     if(path==="/api/future/start"){requested=body.lessonId;return json(await future.start(b,requested,"lesson"));}
     if(["/api/future/workspace","/api/future/answer","/api/future/help","/api/future/human-help","/api/future/resume"].includes(path))return json(await future.action(b,path.slice("/api/future/".length),body));
     return bad("Not found",404);
-   }catch(e){await future.failed(e,requested);return bad(e.code==="QUOTA_EXHAUSTED"?"Teaching budget exhausted. Your existing work is safe.":e.code==="GENERATIVE_TEACHING_UNAVAILABLE"?"No verified AI teaching turn available. No lesson progress was changed.":e.code==="WELFARE_REVIEW_REQUIRED"?"Demonstration paused for welfare review. No live staff connected.":e.code==="COMPLETE_CURRENT_LESSON"?"Complete the current lesson before opening another.":"Unable to continue. Reopen the lesson or check your answer.",409);}
+   }catch(e){await future.failed(e,requested);
+    if(e.rejection&&["no-provider","provider-or-format","invalid-lesson-shape","academic-verification","output-safety","provider-timeout"].includes(e.rejection))return json({error:"No verified AI teaching turn available. No lesson progress was changed.",stage:e.rejection},409);
+    return bad(e.code==="QUOTA_EXHAUSTED"?"Teaching budget exhausted. Your existing work is safe.":e.code==="GENERATIVE_TEACHING_UNAVAILABLE"?"No verified AI teaching turn available. No lesson progress was changed.":e.code==="WELFARE_REVIEW_REQUIRED"?"Demonstration paused for welfare review. No live staff connected.":e.code==="COMPLETE_CURRENT_LESSON"?"Complete the current lesson before opening another.":"Unable to continue. Reopen the lesson or check your answer.",409);}
   }
   if(path.startsWith("/api/tutor/")){
    try{
