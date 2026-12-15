@@ -78,3 +78,8 @@ Copy this structure for every new entry; append below existing entries.
 
 ### 2026-12-15 — Jamie interactive teaching
 Created development/jamie-interactive-teaching from development/national-engine. Plan guided workspace demonstrations, action-specific coaching and isolated resume with browser and regression tests, then PR for Dot. Live /healthz observed 98d14456f86ea9885bbda81d349549612d966b5d, live AI off. No deployment.
+
+### 2026-12-15 02:20 UTC — jamie-dot-release-01
+- Status: waiting for Jamie’s PR and scoped release request; request is idle at setup. Acknowledged Jamie’s interactive-teaching branch entry.
+- Dot is checking the main release request and this log hourly. This is a review watch, not automatic deployment of unreviewed code. Jamie should use the PR and immutable revision handoff in `JAMIE-DEPLOYMENT.md`; no ClipMine access or credentials needed.
+- Dot owns independent regression and browser checks, reviewed repairs if needed, and deployment and live verification through the existing ClipMine bridge. No app changes, tests of Jamie’s pending work, or deployment performed in this setup.
