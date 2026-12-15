@@ -1,5 +1,5 @@
 // Provider-independent orchestration core. No network or database dependency.
-export const VERSION = "0.1.0";
+export const VERSION = "0.1.1";
 const id = v => typeof v === "string" && /^[a-zA-Z0-9_-]{1,80}$/.test(v) && !["__proto__","constructor","prototype"].includes(v);
 const text = (v,n) => typeof v === "string" && v.length > 0 && v.length <= n;
 const own = (o,k) => Object.hasOwn(o,k);
@@ -28,7 +28,7 @@ export function grade(question,answer){
  throw fail("HUMAN_MARKING_REQUIRED");
 }
 function validateObjective(o,scope,objectiveId){
- if(!o||o.id!==objectiveId||o.schoolId!==scope.schoolId||o.approved!==true||!id(o.version)||!safeText(o.title,180)||!safeText(o.subject,80)||!Array.isArray(o.sources)||!o.sources.length||o.sources.length>12||!o.sources.every(s=>id(s.id)&&id(s.version)&&text(s.licence,120)&&safeText(s.excerpt,1800))||new Set(o.sources.map(s=>s.id)).size!==o.sources.length||!safeText(o.fallback,900)||!Array.isArray(o.questions)||o.questions.length<2||o.questions.length>100)throw fail("CURRICULUM_NOT_APPROVED");
+ if(!o||o.id!==objectiveId||o.schoolId!==scope.schoolId||o.approved!==true||!id(o.version)||!safeText(o.title,180)||!safeText(o.subject,80)||!Array.isArray(o.sources)||!o.sources.length||o.sources.length>12||!o.sources.every(s=>id(s.id)&&id(s.version)&&text(s.licence,120)&&safeText(s.excerpt,1800))||new Set(o.sources.map(s=>s.id)).size!==o.sources.length||!safeText(o.fallback,900)||!Array.isArray(o.questions)||o.questions.length<1||o.questions.length>100)throw fail("CURRICULUM_NOT_APPROVED");
  const seen=new Set();for(const q of o.questions){
  if(!id(q.id)||seen.has(q.id)||!safeText(q.prompt,400)||!safeText(q.hint,400)||!Number.isInteger(q.difficulty)||q.difficulty<1||q.difficulty>3)throw fail("INVALID_QUESTION");
  seen.add(q.id);
@@ -53,7 +53,7 @@ function validateGenerated(v,o,q){
  if(q?.type==="choice"&&q.answer.length>=5&&v.text.toLowerCase().includes(q.answer.toLowerCase()))return false;
  return true;
 }
-export function createOrchestrator({auth,curriculum,schedule,store,budget,registry,providers,clock=()=>Date.now(),audit=async()=>{},digest,maxCalls=12,timeoutMs=10000,allowLive=false,admission}){
+export function createOrchestrator({auth,curriculum,schedule,store,budget,registry,providers,clock=()=>Date.now(),audit=async()=>{},digest,maxCalls=12,timeoutMs=10000,allowLive=false,admission,inputPolicy}){
  if(typeof digest!=="function"||!Number.isInteger(maxCalls)||maxCalls<1||maxCalls>10000||!Number.isInteger(timeoutMs)||timeoutMs<1||timeoutMs>30000)throw fail("INVALID_CONFIGURATION");
  for(const [port,method] of [[auth,"resolve"],[curriculum,"load"],[schedule,"authorise"],[store,"transact"],[budget,"reserve"]])if(typeof port?.[method]!=="function")throw fail("MISSING_PORT");
  const invoke=async (role,method,payload,ctx,trace)=>{
@@ -127,12 +127,13 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
  if(!q)throw fail("QUESTION_UNAVAILABLE");
  e=state.evidence[o.id]||{attempts:0,correct:0,wrong:0,independent:0,assisted:0,completed:0,lastAt:null,misconceptions:[]};
  if(cmd.action==="pause"){if(s.stage==="awaiting-teacher")throw fail("WELFARE_REVIEW_REQUIRED");s.stage="paused";feedback.text="Lesson paused by staff.";}
- if(cmd.action==="resume"){if(s.stage!=="paused")throw fail("CANNOT_RESUME");s.stage="guided";feedback.text="Lesson resumed by staff.";}
+ if(cmd.action==="resume"){if(s.stage!=="paused"||s.exhausted===true)throw fail("CANNOT_RESUME");s.stage="guided";feedback.text="Lesson resumed by staff.";}
  if(cmd.action==="end"){if(s.stage==="awaiting-teacher")throw fail("WELFARE_REVIEW_REQUIRED");s.stage="ended";feedback.text="Lesson ended by staff.";}
  if(cmd.action==="help"){
  if(!text(cmd.message,400))throw fail("INVALID_COMMAND");
  // Local urgent rule first; otherwise the input classifier must explicitly clear or classify.
  let intent=localIntent(cmd.message);
+ if(!intent&&typeof inputPolicy==="function"){const label=await inputPolicy(cmd.message);intent=["safe","welfare","offtopic","integrity","unsafe","unavailable"].includes(label)?label:"unavailable";}
  if(!intent){try{const screened=await invoke("safety","screen",{kind:"input",text:cmd.message},ctx,trace);intent=["SAFE","WELFARE","OFFTOPIC","INTEGRITY","UNSAFE"].includes(screened.result)?screened.result.toLowerCase():"unavailable";}catch{intent="unavailable";}}
  if(intent==="welfare"){
  if(s.stage!=="awaiting-teacher")state.outbox.push({id:cmd.requestId,kind:"restricted-welfare-referral",createdAt:now,objectiveId:o.id});s.stage="awaiting-teacher";feedback.text="Thank you for telling me. Please speak to a trusted adult or responsible school staff member. This demonstration has no live safeguarding staff.";
@@ -152,7 +153,7 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
  state.evidence[o.id]=e;
  if(s.stage!=="completed"){
  const plan=pedagogicalPlan(e,s.stage),next=nextQuestion(o,s,plan);
- if(!next){s.stage="paused";feedback={text:"No unused approved questions remain. A teacher must review the next activity.",source:"deterministic-policy",sourceIds:[]};}
+ if(!next){s.stage="paused";s.exhausted=true;feedback={text:"No unused approved questions remain. A teacher must review the next activity.",source:"deterministic-policy",sourceIds:[]};}
  else{q=next;s.questionId=q.id;s.used.push(q.id);if(!ok)feedback=await generate(o,q,plan,e,ctx,trace,s.wrong>=2?"persistent-misconception":"incorrect-answer");}
  }
  }
@@ -173,5 +174,5 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
 function fingerprint(c){return JSON.stringify([c.action,c.expectedRevision,c.objectiveId,c.mode,c.questionId,c.answer,c.message]);}
 function view(state,q,trace,feedback={text:"",source:"deterministic-policy",sourceIds:[]}){
  const s=state.active;
- return {version:VERSION,revision:state.revision,session:s?{objectiveId:s.objectiveId,objectiveVersion:s.objectiveVersion,mode:s.mode,stage:s.stage,question:["guided","independent"].includes(s.stage)?publicQuestion(q):null,correct:s.correct,wrong:s.wrong,support:s.support}:null,evidence:clean(state.evidence),feedback:clean(feedback),execution:{calls:trace.map(({role,mode,result})=>({role,mode,result})),mode:trace.some(x=>x.mode==="fixture")?"fixture":trace.length?"live-attempted":"deterministic"}};
+ return {version:VERSION,revision:state.revision,session:s?{objectiveId:s.objectiveId,objectiveVersion:s.objectiveVersion,mode:s.mode,stage:s.stage,exhausted:s.exhausted===true,question:["guided","independent"].includes(s.stage)?publicQuestion(q):null,correct:s.correct,wrong:s.wrong,support:s.support}:null,evidence:clean(state.evidence),feedback:clean(feedback),execution:{calls:trace.map(({role,mode,result})=>({role,mode,result})),mode:trace.some(x=>x.mode==="fixture")?"fixture":trace.length?"live-attempted":"deterministic"}};
 }
