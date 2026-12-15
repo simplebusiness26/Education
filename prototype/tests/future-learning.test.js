@@ -1,0 +1,102 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {fixture} from "../support/fixture.mjs";
+import {periods,prior} from "../src/continuity.js";
+import {ACTIVITIES} from "../src/activities.js";
+const action=(v,x)=>({sessionId:v.id,revision:v.revision,...x});
+const work=(v,x)=>action(v,{action:{activityId:v.workspace.id,...x}});
+const answer=(v,choice)=>action(v,{index:v.index,choice});
+test("four profiles, actual Worker with transport fixture, draft gate and independent completion",async()=>{
+ const {api,calls}=fixture();
+ for(const p of ["oliver","amelia","jacob","sophie"]){
+  const send=(path,b)=>api(path,b,p);
+  let v=await send("start",{lessonId:"d1-p1"});
+  assert.equal(v.workspace.kind,"pizza-sharing");
+  assert.equal((await send("answer",action(v,{index:"generated-1",choice:"2"}))).status,409);
+  assert.equal((await send("workspace",work(v,{count:3,html:"x"}))).status,409);
+  const stale=work(v,{count:2});
+  v=await send("workspace",stale);assert.match(v.cue,/Two quarters/);
+  assert.equal((await send("workspace",stale)).status,409);
+  v=await send("workspace",work(v,{count:3}));
+  assert.equal(v.workspace.check,true);
+  v=await send("workspace",work(v,{value:"6"}));
+  v=await send("answer",answer(v,"2"));assert.equal(v.stage,"independent");
+  v=await send("answer",answer(v,"4"));assert.equal(v.complete,true);
+  const r=await send("state");
+  assert.equal(r.progress.skills["mathematics-1"].independent,1);
+  assert.equal(r.lesson.complete,true);
+ }
+ assert.deepEqual(calls.filter(x=>x.reason==="lesson-start").map(x=>x.presentation.format),["text","pictures","interactive","worked"]);
+ assert.equal((await api("state",null,"oliver","b".repeat(32))).lesson,null);
+});
+test("changes precede generation and survive reload; rejected and unsafe requests roll back",async()=>{
+ const {api,calls,env}=fixture();
+ let v=await api("start",{lessonId:"d1-p1"});
+ v=await api("help",action(v,{message:"Remember pictures and shorter steps for maths"}));
+ assert.equal(calls.at(-1).presentation.pace,"short");
+ assert.equal((await api("state")).lesson.plan.format,"pictures");
+ env.reject=true;
+ assert.equal((await api("help",action(v,{message:"Always use audio"}))).status,409);
+ assert.equal((await api("state")).lesson.plan.format,"pictures");
+ env.reject=false;
+ v=(await api("state")).lesson;
+ v=await api("help",action(v,{message:"unsafe always use text"}));
+ assert.equal(v.plan.format,"pictures");
+ v=await api("help",action(v,{message:"I am scared to go home. Remember text"}));
+ assert.equal(v.welfarePause,true);
+ assert.equal((await api("workspace",action(v,{action:{}}))).status,409);
+});
+test("authored activities validate across every non-supervised objective",async()=>{
+ for(const [id,a] of Object.entries(ACTIVITIES)){
+  const l=periods.find(x=>x.topicId===id);
+  if(l.human)continue;
+  const {api}=fixture();
+  const v=await api("start",{lessonId:l.id});
+  assert.equal(v.workspace?.kind,a.kind,id);
+  const fields=a.kind==="pizza-sharing"?{count:3}:a.kind==="sequence"?{order:a.expected}:a.kind==="simulation"?{values:a.expected}:{placements:Object.fromEntries(a.items.map(i=>[i.id,i.group]))};
+  const n=await api("workspace",work(v,fields));
+  assert.ok(n.question,id);
+ }
+});
+test("fraction mistake, supported recovery, linked practice and no invented evidence",async()=>{
+ const {api}=fixture();
+ let v=await api("start",{lessonId:"d1-p1"});
+ v=await api("workspace",work(v,{count:3}));
+ v=await api("answer",answer(v,"1"));assert.match(v.cue,/numerator stayed/);
+ v=await api("workspace",work(v,{count:3}));
+ v=await api("answer",answer(v,"4"));
+ v=await api("answer",answer(v,"6"));assert.equal(v.complete,true);
+ v=await api("start",{lessonId:"percentages"});
+ assert.equal(v.prior.link.status,"recorded");
+ assert.equal(v.workspace.topic,"percentages");
+ const other=await api("start",{lessonId:"science-graphs"},"amelia");
+ assert.equal(other.prior.link.status,"no evidence");
+});
+test("repeated difficulty triggers a checked bridge on the following lesson",async()=>{
+ for(const [id,next] of [["mathematics-1","percentages"],["graphs","science-graphs"],["mathematics-2",periods.find(x=>x.topicId==="mathematics-3").id],["history-2",periods.find(x=>x.topicId==="history-4").id]]){
+  const {api,data}=fixture();
+  const l=periods.find(x=>x.topicId===id)?.id||id;
+  let v=await api("start",{lessonId:l});
+  const wrong=id==="graphs"?{value:"0"}:id==="history-2"?{order:v.workspace.items.map(i=>i.id)}:id==="mathematics-2"?{values:{position:0}}:{count:1};
+  for(let i=0;i<2;i++)v=await api("workspace",work(v,wrong));
+  const right=id==="graphs"?{value:"10"}:id==="history-2"?{order:ACTIVITIES[id].expected}:id==="mathematics-2"?{values:{position:3}}:{count:3};
+  v=await api("workspace",work(v,right));
+  const check=id==="graphs"?"12":id==="history-2"?"1241":id==="mathematics-2"?"-3":"6";
+  v=await api("workspace",work(v,{value:check}));
+  v=await api("answer",answer(v,v.options[0]||"2"));
+  v=await api("answer",answer(v,v.options[0]||"4"));
+  assert.equal(v.complete,true);
+  const key=[...data.keys()].find(k=>k.startsWith("future-v1"));
+  // Advance the synthetic clock for due retrieval by moving the previous due timestamp.
+  data.get(key).learning.spacing[id].dueAt=Date.now()-1;
+  v=await api("start",{lessonId:next});
+  assert.equal(v.workspace.topic,id);
+  assert.equal(v.workspace.check,true);
+  v=await api("workspace",work(v,{value:"0"}));
+  assert.equal(v.workspace.check,false);
+  v=await api("workspace",work(v,id==="graphs"?{value:"12"}:right));
+  v=await api("workspace",work(v,{value:id==="graphs"?"14":id==="history-2"?"1244":id==="mathematics-2"?"-6":"12"}));
+  assert.notEqual(v.workspace.topic,id);
+  assert.equal(v.lessonId,next);
+ }
+});

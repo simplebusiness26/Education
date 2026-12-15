@@ -1,3 +1,5 @@
+import {FutureSession} from "./future-session.js";
+import {practice} from "./continuity.js";
 import {DATA} from "./curriculum.js";
 import {DemoOrchestration,LIMIT} from "./orchestration-adapter.js";
 import {VERSION} from "../../orchestration/src/core.mjs";
@@ -13,12 +15,12 @@ export class PupilState {
  async handle(req){
   const u=new URL(req.url),path=u.pathname,method=req.method;
   if(path==="/api/tutor/profiles"&&method==="GET")return json(publicProfiles());
-  if(path==="/api/future/status"&&method==="GET")return json({enabled:futureEnabled(this.env)});
+  if(path==="/api/future/status"&&method==="GET")return json({enabled:futureEnabled(this.env),practice:Object.values(practice).map(({id,title,subject})=>({id,title,subject}))});
   if(path.startsWith("/api/future/")){
    const session=req.headers.get("X-Demo-Session"),profile=getProfile(req.headers.get("X-Demo-Profile"));
    if(!profile||!/^[a-f0-9]{32}$/.test(session||""))return bad("Select a synthetic pupil.",403);
    if(!futureEnabled(this.env))return bad("Future teaching is currently unavailable. Classic remains available.",503);
-   const future=new DemoOrchestration(this.ctx.storage,this.env,{profile,stateKey:"future-v1:"+session+":"+profile.id,pupilId:"future-"+profile.id+"-"+session,generative:true});
+   const future=new FutureSession(this.ctx.storage,this.env,session,profile);
    if(!future.live())return bad("Live Future teaching is not enabled.",503);
    try{
     const b=await future.load();
@@ -27,7 +29,7 @@ export class PupilState {
     const raw=await req.text();if(raw.length>4096)return bad("Request too large",413);
     const body=JSON.parse(raw);if(!body||typeof body!=="object"||Array.isArray(body))return bad("Invalid request");
     if(path==="/api/future/start")return json(await future.start(b,body.lessonId,"lesson"));
-    if(["/api/future/answer","/api/future/help","/api/future/human-help","/api/future/resume"].includes(path))return json(await future.action(b,path.slice("/api/future/".length),body));
+    if(["/api/future/workspace","/api/future/answer","/api/future/help","/api/future/human-help","/api/future/resume"].includes(path))return json(await future.action(b,path.slice("/api/future/".length),body));
     return bad("Not found",404);
    }catch(e){return bad(e.code==="QUOTA_EXHAUSTED"?"Teaching budget exhausted. Your existing work is safe.":e.code==="GENERATIVE_TEACHING_UNAVAILABLE"?"No verified AI teaching turn available. No lesson progress was changed.":e.code==="WELFARE_REVIEW_REQUIRED"?"Demonstration paused for welfare review. No live staff connected.":e.code==="COMPLETE_CURRENT_LESSON"?"Complete the current lesson before opening another.":"Unable to continue. Reopen the lesson or check your answer.",409);}
   }
