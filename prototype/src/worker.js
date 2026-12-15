@@ -6,14 +6,7 @@ import {TUTOR_VERSION,getProfile} from "./profiles.js";
 const headers={"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"};
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers});
 const bad=(error,status=400)=>json({error},status);
-const futureEnabled=env=>env.ENABLE_FUTURE_AI==="true"&&env.DEMO_FREE_PLAN_VERIFIED==="true"&&env.FUTURE_VERIFIED_DAY===new Date().toISOString().slice(0,10)&&typeof env.AI?.run==="function"&&typeof env.FUTURE_ACCESS_HASH==="string"&&/^[a-f0-9]{64}$/.test(env.FUTURE_ACCESS_HASH);
-async function futureAccess(env,provided){
- if(!futureEnabled(env)||typeof provided!=="string"||provided.length<24||provided.length>128)return false;
- const bytes=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(provided)));
- const hex=Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
- let mismatch=0;for(let i=0;i<64;i++)mismatch|=hex.charCodeAt(i)^env.FUTURE_ACCESS_HASH.charCodeAt(i);
- return mismatch===0;
-}
+const futureEnabled=env=>env.ENABLE_FUTURE_AI==="true"&&env.DEMO_FREE_PLAN_VERIFIED==="true"&&env.FUTURE_VERIFIED_DAY===new Date().toISOString().slice(0,10)&&typeof env.AI?.run==="function"&&Number.isInteger(Number(env.FUTURE_DAILY_UNITS))&&Number(env.FUTURE_DAILY_UNITS)>=12&&Number(env.FUTURE_DAILY_UNITS)<=80;
 export class PupilState {
  constructor(ctx,env){this.ctx=ctx;this.env=env;this.queue=Promise.resolve();this.demo=new DemoOrchestration(ctx.storage,env);}
  fetch(req){const next=this.queue.then(()=>this.handle(req));this.queue=next.catch(()=>{});return next;}
@@ -22,10 +15,9 @@ export class PupilState {
   if(path==="/api/tutor/profiles"&&method==="GET")return json(publicProfiles());
   if(path==="/api/future/status"&&method==="GET")return json({enabled:futureEnabled(this.env)});
   if(path.startsWith("/api/future/")){
-   const provided=req.headers.get("X-Future-Key");
-   if(!await futureAccess(this.env,provided))return bad("Future access is restricted to authorised adult testing.",403);
    const session=req.headers.get("X-Demo-Session"),profile=getProfile(req.headers.get("X-Demo-Profile"));
-   if(!profile||!/^[a-f0-9]{32}$/.test(session||""))return bad("Select a synthetic pupil.",400);
+   if(!profile||!/^[a-f0-9]{32}$/.test(session||""))return bad("Select a synthetic pupil.",403);
+   if(!futureEnabled(this.env))return bad("Future teaching is currently unavailable. Classic remains available.",503);
    const future=new DemoOrchestration(this.ctx.storage,this.env,{profile,stateKey:"future-v1:"+session+":"+profile.id,pupilId:"future-"+profile.id+"-"+session,generative:true});
    if(!future.live())return bad("Live Future teaching is not enabled.",503);
    try{
