@@ -1,5 +1,8 @@
 # Current handover — one-pupil investor demonstration
 
+## National orchestration software checkpoint
+New standalone package on development/orchestration; existing investor demo/infrastructure branch unchanged. See [ORCHESTRATION.md](ORCHESTRATION.md) and [engine guide](../orchestration/README.md). Final regression: 47 assertions passed against the checked-in modules in a V8 harness with synthetic providers and reference memory stores, including after explicit live-activation and admission integration. No real provider calls, cloud deployment, hardware or spend. Next: wire the existing demo to the engine and test end to end, build durable school-scoped ports and validate model services. No production release.
+
 ## Public demonstration update
 Founder requested removal of the access key. The current release uses direct public entry, no login, a separate shared synthetic learning record (previous private state preserved), the existing shared daily AI cap and a cross-origin write check. Anyone with the URL can alter/reset the public record. No personal data or real children. Nine mock-runtime checks passed; live deployment is not verified. ClipMine direct-release trigger commit: e3907e58ceee6e2632bc0ca975fc9e01dfea334b. Older access-key setup instructions below are superseded for this public demo.
 
