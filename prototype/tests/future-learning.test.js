@@ -164,3 +164,20 @@ test("the private lesson route uses the bounded ingress AI binding when object A
  const v=await api("start",{lessonId:"d1-p1"});
  assert.equal(v.status,200);assert.equal(v.feedbackSource,"live-checked");assert.equal(calls.length,1);
 });
+
+test("one invalid hosted candidate gets one bounded retry with schema-specific instruction",async()=>{
+ const {api,env,calls}=fixture();
+ const run=env.AI.run;
+ let attempts=0;
+ env.AI.run=async(model,options)=>{
+  if(options.messages[0].content.startsWith("You are a professional AI tutor")){
+   attempts++;
+   if(attempts===1)return {response:JSON.stringify({text:"A fraction compares part and whole."})};
+   assert.match(options.messages[0].content,/A prior attempt failed/);
+  }
+  return run(model,options);
+ };
+ const v=await api("start",{lessonId:"d1-p1"});
+ assert.equal(v.status,200);assert.equal(v.feedbackSource,"live-checked");
+ assert.equal(attempts,2);assert.equal(calls.length,1);
+});
