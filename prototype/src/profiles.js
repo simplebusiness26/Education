@@ -1,5 +1,5 @@
 // Synthetic, adult-operated profiles. No diagnostic inference from SATs.
-export const TUTOR_VERSION="0.3.0";
+export const TUTOR_VERSION="0.4.0";
 const evidence=(answers,skill)=>answers.map((correct,i)=>({id:skill+"-"+(i+1),correct,independent:true,source:"synthetic-entry-diagnostic",date:"2026-09-01"}));
 const profile=(id,name,needs,sats,description,adjustments,preferences,skills)=>({id,name,needs,year:7,sats,description,adjustments,preferences,skills});
 export const PROFILES=Object.freeze({
