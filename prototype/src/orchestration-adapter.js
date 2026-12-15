@@ -96,7 +96,7 @@ export class DemoOrchestration{
  async action(bundle,path,body){
   if(!keyPattern.test(body.sessionId||"")||body.sessionId!==bundle.activeKey||body.revision!==bundle.core.revision)throw err("STALE_REVISION");
   let result;
-  if(path==="answer"){if(typeof body.index!=="string"||typeof body.choice!=="string")throw err("INVALID_ANSWER");result=await this.run(bundle,"answer",{questionId:body.index,answer:body.choice});bundle.events.push({lessonId:bundle.activeKey,outcome:result.session.wrong>(body.previousWrong??Infinity)?"incorrect":"answer-recorded",at:new Date(this.clock()).toISOString()});}
+  if(path==="answer"){if(typeof body.index!=="string"||typeof body.choice!=="string")throw err("INVALID_ANSWER");const before=bundle.core.active.wrong;result=await this.run(bundle,"answer",{questionId:body.index,answer:body.choice});bundle.events.push({lessonId:bundle.activeKey,outcome:result.session.wrong>before?"incorrect":"correct",at:new Date(this.clock()).toISOString()});}
   else if(path==="help"){if(typeof body.message!=="string"||body.message.length>300)throw err("INVALID_COMMAND");result=await this.run(bundle,"help",{message:body.message});}
   else if(path==="human-help"){if(bundle.core.active?.stage==="awaiting-teacher")throw err("WELFARE_REVIEW_REQUIRED");result=await this.run(bundle,"pause",{},"teacher");}
   else if(path==="resume"){if(body.confirm!=="ADULT DEMO RESUME")throw err("INVALID_COMMAND");result=await this.run(bundle,"resume",{},"teacher");}
