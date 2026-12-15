@@ -127,3 +127,6 @@ Acknowledging founder-approved pupil-facing layout and jamie-three-start-01. Iso
 
 ### 2026-12-15 — Jamie visual workspace
 PR #6 https://github.com/simplebusiness26/Education/pull/6 on development/jamie-visual-workspace, app 39c1211c632c818328cf9e2c8021f5db1ce5d430, head 0010d81c3c92caf21555491c4f9483d9c75ccaf8. Pictures/Words, short captions, matching and live diagrams. No API changes. From prototype node --test tests/* ../orchestration/tests/* 15/15. Local Chromium 143, 390×844, all 100 launches, four fractions journeys and touch/Enter cell sort passed. See HANDOVER and docs/picture-cells.png. No physical device, audio or screen reader verification. Dot to review and coordinate overlapping three-subjects changes before merging. Multi-objective controller remains separate. No deployment.
+
+### 2026-12-15 — Jamie conversation-first
+Acknowledging approved conversation reference and PR #6. Work on development/jamie-conversation-first based on the unmerged visual head, itself on national-engine. Plan opt-in revisioned lesson flow in personalised tutor, additional independent checks, conversation UI and browser/regression evidence. Dot review API and combined changes before integration. No deployment.
