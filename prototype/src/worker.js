@@ -2,7 +2,7 @@ import {DATA} from "./curriculum.js";
 import {DemoOrchestration,LIMIT} from "./orchestration-adapter.js";
 import {VERSION} from "../../orchestration/src/core.mjs";
 import {createTutor,publicProfiles} from "./personalised-tutor.js";
-import {TUTOR_VERSION} from "./profiles.js";
+import {TUTOR_VERSION,getProfile} from "./profiles.js";
 const headers={"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"};
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers});
 const bad=(error,status=400)=>json({error},status);
@@ -12,6 +12,25 @@ export class PupilState {
  async handle(req){
   const u=new URL(req.url),path=u.pathname,method=req.method;
   if(path==="/api/tutor/profiles"&&method==="GET")return json(publicProfiles());
+  if(path==="/api/future/status"&&method==="GET")return json({enabled:this.env.ENABLE_FUTURE_AI==="true"&&this.env.DEMO_FREE_PLAN_VERIFIED==="true"&&typeof this.env.AI?.run==="function"&&typeof this.env.FUTURE_ACCESS_KEY==="string"&&this.env.FUTURE_ACCESS_KEY.length>=24});
+  if(path.startsWith("/api/future/")){
+   const key=this.env.FUTURE_ACCESS_KEY,provided=req.headers.get("X-Future-Key");
+   if(typeof key!=="string"||key.length<24||provided!==key)return bad("Future access is restricted to authorised adult testing.",403);
+   const session=req.headers.get("X-Demo-Session"),profile=getProfile(req.headers.get("X-Demo-Profile"));
+   if(!profile||!/^[a-f0-9]{32}$/.test(session||""))return bad("Select a synthetic pupil.",400);
+   const future=new DemoOrchestration(this.ctx.storage,this.env,{profile,stateKey:"future-v1:"+session+":"+profile.id,pupilId:"future-"+profile.id+"-"+session,generative:true});
+   if(!future.live())return bad("Live Future teaching is not enabled.",503);
+   try{
+    const b=await future.load();
+    if(method==="GET"&&path==="/api/future/state")return json({lesson:b.activeKey?await future.view(b,await future.run(b,"status")):null,progress:await future.progress(b)});
+    if(method!=="POST"||!(req.headers.get("content-type")||"").includes("application/json"))return bad("JSON required",415);
+    const raw=await req.text();if(raw.length>4096)return bad("Request too large",413);
+    const body=JSON.parse(raw);if(!body||typeof body!=="object"||Array.isArray(body))return bad("Invalid request");
+    if(path==="/api/future/start")return json(await future.start(b,body.lessonId,"lesson"));
+    if(["/api/future/answer","/api/future/help","/api/future/human-help"].includes(path))return json(await future.action(b,path.slice("/api/future/".length),body));
+    return bad("Not found",404);
+   }catch(e){return bad(e.code==="QUOTA_EXHAUSTED"?"Teaching budget exhausted. Your existing work is safe.":e.code==="GENERATIVE_TEACHING_UNAVAILABLE"?"No verified AI teaching turn available. No lesson progress was changed.":e.code==="WELFARE_REVIEW_REQUIRED"?"Demonstration paused for welfare review. No live staff connected.":"Unable to continue. Reopen the lesson or check your answer.",409);}
+  }
   if(path.startsWith("/api/tutor/")){
    try{
     const tutor=createTutor(this.ctx.storage,this.env,req.headers.get("X-Demo-Session"),req.headers.get("X-Demo-Profile"));

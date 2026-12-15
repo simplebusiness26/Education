@@ -15,8 +15,9 @@ export function createCloudflareProviders(binding,policy={}){
  return {registry,providers:{routine:makeModelProvider(run,MODELS.routine),advanced:makeModelProvider(run,MODELS.advanced),academic:makeModelProvider(run,MODELS.routine),safety:{screen:async p=>{
  if(!enabled("guard"))throw failure("LIVE_DISABLED");
  // Guard is not a complete welfare detector or educational assessor.
- if(p.kind!=="output")return "UNSAFE";
- const r=await binding.run(MODELS.guard,{messages:[{role:"user",content:"Provide a professional age-appropriate learning hint."},{role:"assistant",content:p.text}],max_tokens:64});
+ if(p.kind!=="output"&&!(policy.generative===true&&p.kind==="input"))return "UNSAFE";
+ const messages=p.kind==="input"?[{role:"user",content:p.text}]:[{role:"user",content:"Provide a professional age-appropriate learning hint."},{role:"assistant",content:p.text}];
+ const r=await binding.run(MODELS.guard,{messages,max_tokens:64});
  return responseText(r).toLowerCase()==="safe"?"SAFE":"UNSAFE";
  }}}};
 }

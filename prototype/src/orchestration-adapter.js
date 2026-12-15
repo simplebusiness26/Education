@@ -58,8 +58,8 @@ function legacyEvidence(s){
 }
 const err=(code)=>Object.assign(Error(code),{code});
 export class DemoOrchestration{
- constructor(storage,env,{clock=()=>Date.now(),digest,requestId,profile=null,stateKey="orch-state-v1",pupilId=PUPIL}={}){
-  this.storage=storage;this.env=env;this.clock=clock;this.profile=profile;this.stateKey=stateKey;this.pupilId=pupilId;this.scope=SCHOOL+"/"+pupilId;
+ constructor(storage,env,{clock=()=>Date.now(),digest,requestId,profile=null,stateKey="orch-state-v1",pupilId=PUPIL,generative=false}={}){
+  this.generative=generative;this.storage=storage;this.env=env;this.clock=clock;this.profile=profile;this.stateKey=stateKey;this.pupilId=pupilId;this.scope=SCHOOL+"/"+pupilId;
   this.requestId=requestId||(()=>crypto.randomUUID());
   this.digest=digest|| (async value=>{
    let key=await storage.get("orch-digest-secret");
@@ -74,28 +74,29 @@ export class DemoOrchestration{
   return {core,activeKey:null,archived:{},events:[],migrated:true,...(this.profile?{preferences:{...this.profile.preferences},threads:{},threadOrder:[]}: {})};
  }
  async quota(){const d=new Date(this.clock()).toISOString().slice(0,10);const q=await this.storage.get("orch-quota-v1");const legacy=await this.storage.get("state");const used=Math.max(q?.day===d?q.used:0,legacy?.ai?.date===d?legacy.ai.count||0:0);return {day:d,used,reservations:q?.day===d?q.reservations||[]:[]};}
- live(){return this.env.ENABLE_LIVE_AI==="true"&&this.env.DEMO_FREE_PLAN_VERIFIED==="true"&&typeof this.env.AI?.run==="function";}
+ live(){return (this.generative?this.env.ENABLE_FUTURE_AI==="true":this.env.ENABLE_LIVE_AI==="true")&&this.env.DEMO_FREE_PLAN_VERIFIED==="true"&&typeof this.env.AI?.run==="function";}
  async run(bundle,action,fields={},role="pupil"){
-  const storage=this.storage,live=this.live(),advanced=live&&this.env.ENABLE_ADVANCED_AI==="true";
+  const configured=Number(this.env.FUTURE_DAILY_UNITS);const limit=this.generative&&Number.isInteger(configured)&&configured>=LIMIT&&configured<=100?configured:LIMIT;
+  const storage=this.storage,live=this.live(),advanced=live&&(this.generative?this.env.ENABLE_FUTURE_ADVANCED_AI==="true":this.env.ENABLE_ADVANCED_AI==="true");
   const personal=this.profile,preferences=bundle.preferences||personal?.preferences;
   const presentation=(topicId,e)=>teachingPlan(personal,preferences,topicId,e?.source==="synthetic-entry-diagnostic"?undefined:e);
   const support=personal?{initialEvidence:id=>baseline(personal,id),teachingContext:({objective,evidence})=>presentation(objective.id,evidence),guidePlan:(plan,{objective,evidence,stage})=>{if(stage!=="guided")return plan;const p=presentation(objective.id,evidence);const difficulty=p.level==="foundations"?1:p.level==="extension"||p.pace==="challenge"?3:2;return {...plan,difficulty};},authoredFallback:({objective,evidence,reason})=>explanation(DATA.topics[objective.id],presentation(objective.id,evidence),{intro:reason==="lesson-start",incorrect:reason==="incorrect-answer"||reason==="persistent-misconception"})}:{};
-  const {registry,providers}=createCloudflareProviders(this.env.AI,{syntheticOnly:true,freePlanVerified:live,capabilities:live?["routine","guard",...(advanced?["advanced"]:[])]:[]});
+  const {registry,providers}=createCloudflareProviders(this.env.AI,{syntheticOnly:true,freePlanVerified:live,generative:this.generative,capabilities:live?["routine","guard",...(advanced?["advanced"]:[])]:[]});
   const engine=createOrchestrator({auth:{resolve:async token=>token==="demo-pupil"||token==="demo-staff"?{schoolId:SCHOOL,pupilId:this.pupilId,role:token==="demo-staff"?"teacher":"pupil"}:null},curriculum:{load:async(s,id)=>s===SCHOOL?objective(id,!!personal):null},schedule:{authorise:async p=>p.schoolId===SCHOOL&&p.pupilId===this.pupilId&&topicMap.has(p.objectiveId)&&["lesson","revision"].includes(p.mode)},store:{transact:async(scope,fn)=>{if(scope!==this.scope)throw err("ACCESS_DENIED");const x=await fn(copy(bundle.core));bundle.core=x.state;await storage.put(this.stateKey,bundle);return x.result;}},budget:{reserve:async r=>{
    const q=await this.quota(),k=r.requestId+"/"+r.ordinal;
-   if(r.day!==q.day||q.used+r.units>LIMIT||q.reservations.includes(k))return {ok:false};
+   if(r.day!==q.day||q.used+r.units>limit||q.reservations.includes(k))return {ok:false};
    q.used+=r.units;q.reservations.push(k);await storage.put("orch-quota-v1",q);
    // Preserve cap in older demo if rolled back. Do not modify its learning record.
    const old=await storage.get("state")||{version:1,revision:0,sessions:{},skills:{},events:[],ai:{date:"",count:0}};
    old.ai={date:q.day,count:q.used};await storage.put("state",old);return {ok:true};
-  }},registry,providers,clock:this.clock,digest:this.digest,maxCalls:LIMIT,allowLive:live,inputPolicy:policy,...support,assessment:markAssessment,retention:updateRetention,admission:createAdmission({teachingSlots:1,safetySlots:1}),timeoutMs:7000});
+  }},registry,providers,clock:this.clock,digest:this.digest,maxCalls:limit,allowLive:live,generative:this.generative,inputPolicy:this.generative?message=>{const intent=classify(message);return intent==="help"?null:intent;}:policy,...support,assessment:markAssessment,retention:updateRetention,admission:createAdmission({teachingSlots:1,safetySlots:1}),timeoutMs:7000});
   return engine.execute(role==="teacher"?"demo-staff":"demo-pupil",{requestId:this.requestId(),action,expectedRevision:bundle.core.revision,...fields});
  }
  async view(bundle,result){
   const k=bundle.activeKey;if(!k||!result.session)return null;
   const l=locate(DATA,k.replace(/^revision:/,"")),t=DATA.topics[l.topicId],s=result.session;
   const e=result.evidence[t.id];
-  return {id:k,lessonId:l.id,mode:s.mode,subject:t.subject,title:t.title,fact:t.fact,sourceUrl:t.source,stage:s.stage==="awaiting-teacher"?"awaiting-help":s.stage,exhausted:s.exhausted===true,welfarePause:s.stage==="awaiting-teacher",index:s.question?.id||null,questionType:s.question?.type||null,question:s.question?.prompt||null,options:s.question?.options||[],attempts:s.correct+s.wrong,correct:s.correct,wrong:s.wrong,feedback:result.feedback.text,feedbackSource:result.feedback.source,aiStatus:result.feedback.reason||null,complete:s.stage==="completed",previous:e?{correct:e.correct,wrong:e.wrong}:null,revision:result.revision,orchestrationVersion:VERSION};
+  return {id:k,lessonId:l.id,mode:s.mode,subject:t.subject,title:t.title,fact:t.fact,sourceUrl:t.source,stage:s.stage==="awaiting-teacher"?"awaiting-help":s.stage,exhausted:s.exhausted===true,welfarePause:s.stage==="awaiting-teacher",index:s.question?.id||null,questionType:s.question?.type||null,question:s.question?.prompt||null,options:s.question?.options||[],attempts:s.correct+s.wrong,correct:s.correct,wrong:s.wrong,feedback:result.feedback.text,feedbackSource:result.feedback.source,...(this.generative?{diagram:result.feedback.diagram||null,execution:result.execution}:{}),aiStatus:result.feedback.reason||null,complete:s.stage==="completed",previous:e?{correct:e.correct,wrong:e.wrong}:null,revision:result.revision,orchestrationVersion:VERSION};
  }
  async start(bundle,id,mode){
   const l=locate(DATA,id);if(!l||!["lesson","revision"].includes(mode))throw err("INVALID_LESSON");
