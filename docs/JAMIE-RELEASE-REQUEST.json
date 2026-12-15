@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "requestId": null,
+  "status": "idle",
+  "sourceCommit": null,
+  "pullRequest": null,
+  "testEvidence": null,
+  "reviewEvidence": null,
+  "bridgeCommit": null,
+  "verification": null
+}
