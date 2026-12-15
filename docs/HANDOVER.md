@@ -1,5 +1,16 @@
 # Current handover — one-pupil investor demonstration
 
+## National engine v0.2.0 — development priorities checkpoint (2026-12-15)
+Founder asked to act on all seven saved priorities. New branch development/national-engine extends integrated v0.1.1; no changes to existing live demo, infrastructure branch or design work. See [national development checkpoint](NATIONAL-ENGINE.md).
+
+- GPT-OSS 20B/120B Cloudflare model adapters, gated by verified free-plan and capability policy; real model switching still unverified.
+- PostgreSQL schema and transactional school/pupil-scoped state, durable counters and restricted referral outbox; schema/adapter committed, not applied to a real database.
+- Whisper audio, Llama vision and Aura speech adapters with bounded synthetic fixtures, consent/authorization hooks, format scanning, safety screens and server-approved response lookup. No public microphone/camera upload; no model licence silently accepted.
+- Distributed admission slots and atomic global/school/pupil reservations; actual multi-replica database tests, measured costs and recovery procedures outstanding.
+- Exact rational/numeric, multi-select and sequence assessment, human review rubric boundary, spaced-retrieval evidence and prerequisites; integrated assessment/retention into demo adapter in this development branch. No independent educational validation.
+
+Verification: 39 new extension assertions, 131 previous prototype assertions and 47 previous engine/resource assertions passed in a V8 harness with simulated HTTP/storage/model responses and PostgreSQL query fixtures; one additional integrated retention scenario passed. 218 checks in total (including regression assertions and one scenario). No live model or database test, no national capacity claims. £0 additional spend. Real infrastructure and independent approval remain necessary. Branch not merged or deployed. Repository public, no confidential or real pupil data.
+
 ## Prototype integration checkpoint — 2026-12-15
 The existing public investor demo now routes its lesson commands through orchestration core v0.1.1 in this branch. Existing UI/timetable preserved; 100 periods open (96 interactive, four human-led PE); individual lesson state archived/restored; previous synthetic answer counters migrated conservatively; old state retained. Shared daily quota persists across reset; live inference requires explicit free-plan verification and advanced-model activation is separate. No raw public help messages forwarded to models. Welfare cannot be bypassed by the ordinary resume control. A single-question objective pauses without independent completion rather than inventing evidence. 131 integration assertions across four suites and all 47 core/resource regression checks passed in a V8 harness with mock HTTP/storage/providers; not a live browser, actual Cloudflare runtime, or real inference test. Further national development priorities deferred by founder; no hardware or paid spend. Deployment verification remains outstanding.
 
