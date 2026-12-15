@@ -3,14 +3,8 @@ import {locate,classify} from "./engine.js";
 import {DemoOrchestration} from "./orchestration-adapter.js";
 import {PROFILES,FORMATS,PACES,TUTOR_VERSION,getProfile,validatePreferences,baseline,teachingPlan,preferenceIntent,tutorQuestionIntent,explanation,visualFor} from "./profiles.js";
 const error=code=>Object.assign(Error(code),{code});
-// Jamie's pizza demonstration, adapted as bounded guided practice, not independent marking.
-const pizzaKey="pizza-quarters-v1";
-const pizzaState=(b)=>b.activities?.[b.activeKey]?.[pizzaKey]||{attempts:0,correct:0,last:null};
-function markPizza(body){
- if(!["picture","cut"].includes(body.route)||!Number.isInteger(body.count)||body.count<0||body.count>4||!Number.isInteger(body.cuts)||body.cuts<0||body.cuts>2||(body.route==="cut"&&body.cuts!==2))throw error("INVALID_ACTIVITY");
- const correct=body.count===3;
- return {correct,route:body.route,count:body.count,cuts:body.cuts,feedback:correct?"Exactly: three of four equal parts is three quarters. Explain why the remaining slice is one quarter. Next, test the same idea using equivalent fractions.":body.count<3?"Your friend has too little. The numerator tells you how many equal slices to share; try again.":"You shared the whole pizza. The denominator is four; how many slices should remain?"};
-}
+import {activityFor,markActivity} from "./activities.js";
+const activityState=(b,key,id)=>b.activities?.[key]?.[id]||{attempts:0,correct:0,last:null};
 const validSession=s=>typeof s==="string"&&/^[a-f0-9]{32}$/.test(s);
 export function publicProfiles(){
  return {version:TUTOR_VERSION,profiles:Object.values(PROFILES),formats:FORMATS,paces:PACES,syntheticOnly:true};
@@ -35,7 +29,7 @@ export function createTutor(storage,env,session,id,options={}){
   const visible=s.stage==="independent"?[{role:"tutor",text:s.feedback||"Now try this independently.",source:"assessment-policy"}]:(b.threads[b.activeKey]||[]);
   return {...s,profileId:id,preferences:b.preferences,teaching:plan,startingEvidence:baseline(profile,t.id),
    turns:visible.length?visible:[{role:"tutor",text:s.feedback,source:s.feedbackSource}],
-   visual:visualFor(t,plan,s.stage),activity:t.id==="mathematics-1"&&s.stage==="guided"?{id:pizzaKey,kind:"pizza-sharing",target:"3/4",state:pizzaState(b)}:null,tutorVersion:TUTOR_VERSION};
+   visual:visualFor(t,plan,s.stage),activity:s.stage==="guided"&&activityFor(t.id)?{...activityFor(t.id),state:activityState(b,b.activeKey,activityFor(t.id).id)}:null,tutorVersion:TUTOR_VERSION};
  };
  const turn=(b,s,text=s.feedback,source=s.feedbackSource)=>add(b,b.activeKey,{role:"tutor",text,source});
  const check=(b,body)=>{
@@ -59,7 +53,7 @@ export function createTutor(storage,env,session,id,options={}){
  }
  return {async get(){
   const b=await demo.load();
-  return {profile,preferences:b.preferences,lesson:decorate(b,await current(b)),progress:{...await demo.progress(b),guidedActivities:Object.entries(b.activities||{}).map(([lessonId,a])=>({lessonId,activityId:pizzaKey,...a[pizzaKey]}))},liveAIEnabled:demo.live(),tutorVersion:TUTOR_VERSION};
+  return {profile,preferences:b.preferences,lesson:decorate(b,await current(b)),progress:{...await demo.progress(b),guidedActivities:Object.entries(b.activities||{}).flatMap(([lessonId,a])=>Object.entries(a).map(([activityId,state])=>({lessonId,activityId,...state})))},liveAIEnabled:demo.live(),tutorVersion:TUTOR_VERSION};
  },async post(action,body){
   const b=await demo.load();
   if(action==="preferences")return preferences(b,body);
@@ -72,16 +66,21 @@ export function createTutor(storage,env,session,id,options={}){
    if(!s.human&&!(b.threads[b.activeKey]||[]).length){
     turn(b,s,s.feedback,s.feedbackSource);await save(b);
    }
-   return decorate(b,s);
+   return s.human?{...s,activity:activityFor(s.lesson.topicId),revision:b.core.revision}:decorate(b,s);
+  }
+  if(action==="human-activity"){
+   const l=locate(DATA,body.lessonId);if(!l?.human||body.revision!==b.core.revision||b.core.active?.stage==="awaiting-teacher")throw error("ACTIVITY_UNAVAILABLE");
+   const result=markActivity(l.topicId,body);return {...result,planningOnly:true};
   }
   check(b,body);
   if(action==="activity"){
    const s=await current(b);
-   if(!s||s.stage!=="guided"||locate(DATA,s.lessonId)?.topicId!=="mathematics-1"||body.activityId!==pizzaKey)throw error("ACTIVITY_UNAVAILABLE");
-   const result=markPizza(body),old=pizzaState(b);
-   b.activities||={};b.activities[b.activeKey]||={};b.activities[b.activeKey][pizzaKey]={attempts:old.attempts+1,correct:old.correct+(result.correct?1:0),last:result};
+   const topicId=s&&locate(DATA,s.lessonId)?.topicId;
+   if(!s||s.stage!=="guided"||!activityFor(topicId))throw error("ACTIVITY_UNAVAILABLE");
+   const result=markActivity(topicId,body),aid=activityFor(topicId).id,old=activityState(b,b.activeKey,aid);
+   b.activities||={};b.activities[b.activeKey]||={};b.activities[b.activeKey][aid]={attempts:old.attempts+1,correct:old.correct+(result.correct?1:0),last:{...result,...(topicId==="mathematics-1"?{route:body.route,count:body.count,cuts:body.cuts}:{})}};
    b.core.revision++;
-   add(b,b.activeKey,{role:"pupil",text:"Shared "+result.count+" of four equal pizza slices."});
+   add(b,b.activeKey,{role:"pupil",text:"Submitted a guided interactive activity."});
    turn(b,s,result.feedback,"authored-explanation");
    await save(b);return decorate(b,await current(b));
   }
