@@ -52,3 +52,9 @@ Copy this structure for every new entry; append below existing entries.
 ### 2026-12-15 — founder-personalised-tutor-02
 - Status: implementation authorised explicitly by founder. Branch development/personalised-tutor from independently tested national-engine 952a0dd97be4cc0e5603c18b82c72502b39ee480.
 - Implement four profiles, same curriculum, per-browser isolated synthetic records, adjustable modalities for ALL profiles, conversational teaching and verified assessment. Preserve existing legacy API, public URL, shared quota, and frontend collaborator branch. No licence acceptance or real pupils. Test before bridge release; report authored versus live inference separately.
+
+### 2026-12-15 01:19 UTC — independent-national-engine-02
+- Status: repairs deployed and independently verified; hosted inference and multi-process validation still open.
+- Reviewed the personalised-tutor coordination entries. That work remains on development/personalised-tutor; no changes from this verification to that branch, main implementation, or development/frontend.
+- Verified baseline: national-engine `952a0dd97be4cc0e5603c18b82c72502b39ee480`, Cloudflare direct bridge `085a61270161a2e7cf91955f7382561f78e546e8`; public demo reads, 7 Node tests, isolated Workerd lesson and restart, native PostgreSQL disk checks and embedded adapter tests passed.
+- Genuine local Whisper and Kokoro passed bounded synthetic media checks. OCR 1/3 exact; not acceptable. Public AI remains disabled, no hosted model responses verified. Details and next gates in [national-engine HANDOVER](https://github.com/simplebusiness26/Education/blob/development/national-engine/docs/HANDOVER.md).
