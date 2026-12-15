@@ -4,6 +4,6 @@ import app,{PupilState as LessonHandler} from "./worker.js";
 export class PupilState extends DurableObject{
  constructor(ctx,env){super(ctx,env);this.lessonHandler=new LessonHandler(ctx,env);}
  fetch(req){return this.lessonHandler.fetch(req);}
- future(req,inference){return this.lessonHandler.future(req,inference);}
+ future(req,inference,grant){return this.lessonHandler.future(req,inference,grant);}
 }
 export default app;

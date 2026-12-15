@@ -9,24 +9,23 @@ const headers={"Content-Type":"application/json; charset=utf-8","Cache-Control":
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers});
 const bad=(error,status=400)=>json({error},status);
 const futureEnabled=env=>env.ENABLE_FUTURE_AI==="true"&&env.DEMO_FREE_PLAN_VERIFIED==="true"&&env.FUTURE_VERIFIED_DAY===new Date().toISOString().slice(0,10)&&typeof env.AI?.run==="function"&&Number.isInteger(Number(env.FUTURE_DAILY_UNITS))&&Number(env.FUTURE_DAILY_UNITS)>=12&&Number(env.FUTURE_DAILY_UNITS)<=80;
-// The ingress Worker stamps activation from its live bindings after removing any caller copy.
-const FUTURE_ADMISSION="X-Astra-Internal-Future";
+// Only the native intra-Worker RPC path can pass this bounded admission record.
 const futureStatus=enabled=>json({enabled,practice:Object.values(practice).map(({id,title,subject})=>({id,title,subject}))});
-function routedFutureEnv(req,env,inference){
- const grant=req.headers.get(FUTURE_ADMISSION)?.match(/^(\d{4}-\d{2}-\d{2}):(\d{2}):(true|false)$/);
- return {...env,AI:typeof inference==="function"?{run:inference}:env.AI,ENABLE_FUTURE_AI:grant?"true":"false",DEMO_FREE_PLAN_VERIFIED:grant?"true":"false",
-  FUTURE_VERIFIED_DAY:grant?.[1]||"",FUTURE_DAILY_UNITS:grant?.[2]||"",ENABLE_FUTURE_ADVANCED_AI:grant?.[3]||"false"};
+function routedFutureEnv(grant,env,inference){
+ const valid=typeof inference==="function"&&grant&&typeof grant.day==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(grant.day)&&Number.isInteger(grant.limit)&&grant.limit>=12&&grant.limit<=80;
+ return {...env,AI:valid?{run:inference}:null,ENABLE_FUTURE_AI:valid?"true":"false",DEMO_FREE_PLAN_VERIFIED:valid?"true":"false",
+  FUTURE_VERIFIED_DAY:valid?grant.day:"",FUTURE_DAILY_UNITS:valid?String(grant.limit):"",ENABLE_FUTURE_ADVANCED_AI:valid&&grant.advanced===true?"true":"false"};
 }
 export class PupilState {
  constructor(ctx,env){this.ctx=ctx;this.env=env;this.queue=Promise.resolve();this.demo=new DemoOrchestration(ctx.storage,env);}
- fetch(req){return this.enqueue(req,null);}
- future(req,inference){return this.enqueue(req,inference);}
- enqueue(req,inference){const next=this.queue.then(()=>this.handle(req,inference));this.queue=next.catch(()=>{});return next;}
- async handle(req,inference){
+ fetch(req){return this.enqueue(req,null,null);}
+ future(req,inference,grant){return this.enqueue(req,inference,grant);}
+ enqueue(req,inference,grant){const next=this.queue.then(()=>this.handle(req,inference,grant));this.queue=next.catch(()=>{});return next;}
+ async handle(req,inference,grant){
   const u=new URL(req.url),path=u.pathname,method=req.method;
   if(path==="/api/tutor/profiles"&&method==="GET")return json(publicProfiles());
   if(path.startsWith("/api/future/")){
-   const futureEnv=routedFutureEnv(req,this.env,inference);
+   const futureEnv=routedFutureEnv(grant,this.env,inference);
    const session=req.headers.get("X-Demo-Session"),profile=getProfile(req.headers.get("X-Demo-Profile"));
    if(!profile||!/^[a-f0-9]{32}$/.test(session||""))return bad("Select a synthetic pupil.",403);
    const future=new ReviewedSession(this.ctx.storage,futureEnv,session,profile);
@@ -41,7 +40,7 @@ export class PupilState {
     }else if(method!=="GET")return bad("Unknown method",405);
     return json({...future.report(b),enabled:futureEnabled(futureEnv)});
    }
-   if(!futureEnabled(futureEnv))return json({error:"Future teaching is currently unavailable. Classic remains available.",stage:req.headers.has(FUTURE_ADMISSION)?"inference-binding-unavailable":"activation-not-admitted"},503);
+   if(!futureEnabled(futureEnv))return json({error:"Future teaching is currently unavailable. Classic remains available.",stage:grant?"inference-binding-unavailable":"activation-not-admitted"},503);
    let requested;
    if(!future.live())return bad("Live Future teaching is not enabled.",503);
    try{
@@ -97,16 +96,17 @@ export default {async fetch(request,env){
   if(request.method==="POST"&&request.headers.get("Origin")&&request.headers.get("Origin")!==url.origin)return bad("Cross-origin write denied",403);
   const target=env.PUPIL_STATE.get(env.PUPIL_STATE.idFromName("public-investor-demo-v2"));
   if(!url.pathname.startsWith("/api/future/"))return target.fetch(request);
-  const routed=new Headers(request.headers);routed.delete(FUTURE_ADMISSION);
-  if(futureEnabled(env))routed.set(FUTURE_ADMISSION,[env.FUTURE_VERIFIED_DAY,env.FUTURE_DAILY_UNITS,env.ENABLE_FUTURE_ADVANCED_AI==="true"].join(":"));
-  const routedRequest=new Request(request,{headers:routed});
-  if(!futureEnabled(env))return target.fetch(routedRequest);
+  if(!futureEnabled(env)){
+   if(url.pathname==="/api/future/teacher")return target.fetch(request);
+   return json({error:"Future teaching is currently unavailable. Classic remains available.",stage:"ingress-disabled"},503);
+  }
+  const grant={day:env.FUTURE_VERIFIED_DAY,limit:Number(env.FUTURE_DAILY_UNITS),advanced:env.ENABLE_FUTURE_ADVANCED_AI==="true"};
   const allowed=new Set(["@cf/openai/gpt-oss-20b","@cf/meta/llama-guard-3-8b",...(env.ENABLE_FUTURE_ADVANCED_AI==="true"?["@cf/openai/gpt-oss-120b"]:[])]);
   const inference=async(model,params)=>{
    if(!futureEnabled(env)||!allowed.has(model))throw Error("Inference not admitted");
    return env.AI.run(model,params);
   };
-  try{return await target.future(routedRequest,inference);}
+  try{return await target.future(request,inference,grant);}
   catch{return json({error:"Future teaching link unavailable. Classic remains available.",stage:"private-lesson-link"},503);}
  }
  return env.ASSETS.fetch(request);

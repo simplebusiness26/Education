@@ -156,7 +156,7 @@ test("the live ingress flag governs Future even when DO configuration is stale",
   "Content-Type":"application/json","X-Demo-Profile":"oliver","X-Demo-Session":"c".repeat(32),
   "X-Astra-Internal-Future":env.FUTURE_VERIFIED_DAY+":80:true"
  },body:JSON.stringify({lessonId:"d1-p1"})}));
- assert.equal(x.status,503);assert.equal(calls.length,1);
+ assert.equal(x.status,503);assert.equal((await x.json()).stage,"ingress-disabled");assert.equal(calls.length,1);
 });
 
 test("the private lesson route uses the bounded ingress AI binding when object AI is absent",async()=>{
