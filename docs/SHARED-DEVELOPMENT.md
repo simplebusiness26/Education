@@ -130,3 +130,6 @@ PR #6 https://github.com/simplebusiness26/Education/pull/6 on development/jamie-
 
 ### 2026-12-15 — Jamie conversation-first
 Acknowledging approved conversation reference and PR #6. Work on development/jamie-conversation-first based on the unmerged visual head, itself on national-engine. Plan opt-in revisioned lesson flow in personalised tutor, additional independent checks, conversation UI and browser/regression evidence. Dot review API and combined changes before integration. No deployment.
+
+### 2026-12-15 — Jamie conversation-first
+Continuing Jamie conversation-first checkpoint from 0010d81c3c92caf21555491c4f9483d9c75ccaf8. Preserving existing controller draft. Implementing approved reference in public/app.js, style.css and index.html with goal evidence, scoped tutor events, tests and API handover. Review combined changes with Dot before merging. No live work.
