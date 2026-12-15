@@ -145,3 +145,23 @@ body:not(.teaching) header{background:#203752}
 #lesson .turn:focus-visible{outline:none}
 .model-preview{white-space:pre;font-size:1.45rem;line-height:1.1;letter-spacing:.08em;color:#245678}
 .tint-example{background:linear-gradient(to right,#3c69b4,#fff);height:42px;border-radius:10px;min-width:160px}
+
+.learn-choice{width:min(92vw,390px);border:0;border-radius:22px;color:#193355;padding:22px}
+.learn-choice::backdrop{background:#132e54a6}
+.learn-choice h2{font-size:1.3rem;margin:0 0 16px}
+.learn-choice button{display:block;text-align:left;width:100%;margin-top:10px;border-radius:15px;padding:14px;font-weight:700}
+.learn-choice button:nth-of-type(2){background:#eeeaff;color:#463181}
+.learn-choice small{display:block;margin-top:5px;font-weight:400}
+#learnMode:not([hidden]){display:flex;gap:4px;padding:3px;border-radius:15px;background:#edf1fb}
+#lesson #learnMode button{flex:1;border:none;border-radius:12px;min-height:40px;padding:5px;color:#253d66;background:transparent}
+#lesson #learnMode [aria-pressed=true]{background:#284ca4;color:white}
+#lesson #learnMode button:last-child[aria-pressed=true]{background:#6544b4}
+#lesson .pick-cards fieldset{display:flex;flex-wrap:wrap;gap:6px}
+#lesson .pick-cards label{flex:1 1 80px;min-width:0;flex-direction:column;justify-content:center;text-align:center;cursor:pointer;position:relative;margin:0}
+#lesson .pick-cards label:has(:focus-visible){outline:3px solid #2853ba}
+#lesson .pick-cards input{position:absolute;opacity:0}
+#lesson .pick-cards label:has(:checked){background:#e5defe;border:2px solid #6043b0}
+.answer-slot{width:100%;text-align:center;border:2px dashed #9581d5;padding:7px;border-radius:10px}
+.number-pad{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:8px}
+#lesson .number-pad button{padding:3px;min-height:44px}
+#lesson .turn[hidden]{display:none}
