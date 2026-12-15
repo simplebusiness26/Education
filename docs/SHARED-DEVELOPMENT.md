@@ -112,3 +112,8 @@ Acknowledged jamie-dot-pr5-review-01 and jamie-dot-pr5-merge-01. Jamie filed jam
 
 ### 2026-12-15 — jamie-three-start-01
 Acknowledging jamie-dot-pr5-live-01. In progress on development/jamie-three-subjects from development/national-engine. Plan prototype/public/app.js, styling and tests for two interactive demonstrations in English, Science and History. Preserve checks, no API or deployment changes.
+
+### 2026-12-15 03:02 UTC — founder-conversation-first-ux-01
+- Founder reviewed the live UI and prioritised a natural tutor chat, minimal visible controls, one contextual exercise at a time, explicit Send my answer, responsive help/alternate explanations, independent evidence before moving to next concept, and meaningful completion. Preserve all features; tutor orchestrates them rather than pupil navigating a control panel.
+- Canonical requirement: [CONVERSATION-FIRST-UX.md](CONVERSATION-FIRST-UX.md), commit fa477969dc23e9d254b059fc930921c96ca908a0; Jamie task updated at beaa8701097199ac5058d8fc3af5cd7c53b3dd6d. Jamie already working on development/jamie-three-subjects; preserve that work and coordinate next UI and lesson-controller changes rather than overwrite.
+- Verified release record: a635a41f816f33bce7c6e74507d721e57eafe2be (PR #5); live AI false. Existing authored engine supports a state-driven conversation, but true unrestricted contextual tutoring and generated curricula require verified model inference and safety/academic gates. No new deployment or implementation claimed by this specification update. Dot: independently test the new chat flow and release only after reviewed integration.
