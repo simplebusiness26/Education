@@ -9,3 +9,6 @@ Proposed choices to evaluate: GPT-OSS 20B + 120B and safeguard models, Whisper, 
 Clarifications: original diagram is a concept, not proof of a school-ready or certified system. Human-like avatar and optional webcam are not required; avoid anthropomorphic dependency and surveillance. Always-on service does not mean full GPU fleet or live staff 24/7. Initial £1.15m upper estimate includes development, not annual recurring cost. Four GPUs cannot be guaranteed for 180 before test. School-hours rental estimates cannot support 24/7 assumptions without adjustment.
 
 New decisions: record date, author, status (proposed/approved/superseded), alternatives, rationale, affected files and tests; obtain agreement for product scope, spend, safety and role-boundary changes.
+
+## 2026-12-15 · Jamie teaching PR, pending review
+Reuse the actual workspace for a read-only example and a separate pupil attempt. Keep demonstration and reflection navigation in the UI. Only verified answers affect marks. Unsubmitted controls use tab session storage scoped to synthetic session, profile, lesson/mode and activity. Existing server evidence remains authoritative. Keep legacy question behaviour for old callers. Add original transfer items to the personalised path only. No live inference or new service.

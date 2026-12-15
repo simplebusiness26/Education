@@ -35,6 +35,11 @@ function objective(topicId,personalised=false){
    {id:"fraction-retry-2",difficulty:1,type:"choice",prompt:"Which fraction represents the same amount as 1/5?",options:["2/5","2/10","1/10"],answer:"2/10"}
   ].map(q=>({...q,hint:"Apply the same multiplier to both numbers.",misconception:"fraction-equivalence"})));
  }
+ if(personalised && questions.length===1){
+  const [prompt,answer,...options]=transferItems[topicId.slice(0,-2)][t.week-1];
+  options.splice(t.week%3,0,answer);
+  questions.push({...questions[0],id:"transfer",prompt,answer,options});
+ }
  if(!questions.length)return null;
  return {id:topicId,schoolId:SCHOOL,version:"demo-v3",approved:true,subject:t.subject,title:t.title,complexity:"routine",sources:[{id:"lesson-reference",version:"demo-v3",licence:"Original illustrative demo content",excerpt:t.fact}],fallback:"Review the explanation and compare each option carefully.",questions};
 }
@@ -117,3 +122,68 @@ export class DemoOrchestration{
  async progress(bundle){const skills=Object.fromEntries(Object.entries(bundle.core.evidence).map(([k,e])=>[k,{...e,independentChecks:e.independent}]));const lessons=Object.entries({...bundle.archived,...(bundle.activeKey?{[bundle.activeKey]:{active:bundle.core.active}}:{})}).map(([id,v])=>({id,complete:v.active?.stage==="completed",stage:v.active?.stage}));return {revision:bundle.core.revision,skills,lessons,events:bundle.events.slice(-20),aiToday:(await this.quota()).used,orchestrationVersion:VERSION};}
  async reset(){const previous=await this.load();const core=initialState();core.revision=previous.core.revision+1;await this.storage.put(this.stateKey,{core,activeKey:null,archived:{},events:[],migrated:true,...(this.profile?{preferences:previous.preferences||this.profile.preferences,threads:{},threadOrder:[]}: {})});return {ok:true};}
 }
+
+// One extra transfer item for personalised topics with only one legacy item.
+// Keep the legacy item first at equal difficulty. Answer keys stay server-side.
+const transferItems={
+ history:[
+ ["Which account is contemporary with a battle in 1066?","A witness’s diary from 1066","A modern novel","A film made in 2020"],
+ ["Which date falls between 1066 and 1215?","1150","1055","1300"],
+ ["Why could a king reward a knight with farmland?","Its harvest could support the knight","It abolished taxes everywhere","It stopped all wars"],
+ ["A flood destroyed a bridge. Which is an effect of the flood?","Travellers needed a detour","Heavy rain fell beforehand","The river was already high"]
+ ],
+ geography:[
+ ["On a map 1 cm represents 5 km. What does 3 cm represent?","15 km","8 km","5 km"],
+ ["Which record helps describe climate best?","Thirty years of monthly temperatures","One windy morning","Tomorrow’s forecast"],
+ ["A river slows and drops sand. What happened?","Deposition","Evaporation","Erosion"],
+ ["Which settlement advantage was built by people?","Railway access","A sheltered valley","Flat ground"]
+ ],
+ computing:[
+ ["Which instruction is most precise?","Move forward three squares","Go a little way","Move somewhere nice"],
+ ["Points start at 9. Subtract 4 then double. What is stored?","10","1","14"],
+ ["If temperature is above 20, show SUN, otherwise CLOUD. What appears at 20?","CLOUD","SUN","Both"],
+ ["Which is a valid binary number?","1011","1020","3210"]
+ ],
+ french:[
+ ["How would you greet a teacher in the morning?","Bonjour","Merci","Au revoir"],
+ ["How many pencils are trois crayons?","3","2","4"],
+ ["What does Je m’appelle Léa tell you?","Her name","Her age","Her address"],
+ ["Which means I like music?","J’aime la musique","Je déteste la musique","Je joue au tennis"]
+ ],
+ "art-and-design":[
+ ["What would you draw to show the outline of a leaf?","A line around its edge","The shadow beneath it","Only the veins"],
+ ["How could you make a lighter tint of blue paint?","Mix in white","Mix in black","Use a wider brush"],
+ ["Which pair is conventionally warm?","Orange and red","Blue and green","Blue and violet"],
+ ["How could you change the composition of a portrait?","Place the face off-centre","Wash the brush","Sharpen a pencil"]
+ ],
+ "design-and-technology":[
+ ["Which belongs in a brief for a school bag?","Who uses it and what it must carry","Only the date","The finished product’s test results"],
+ ["Which result supports choosing a fabric for a rain cover?","No water passed through","It absorbed water quickly","It was brightly coloured"],
+ ["Why try a card model before making a wooden box?","To check fit cheaply","To guarantee durability","To avoid all testing"],
+ ["Which evaluates a shelf against a 5 kg requirement?","It bent at 4 kg so needs reinforcement","It looks nice","I built it yesterday"]
+ ],
+ music:[
+ ["What do you tap steadily under a changing rhythm?","Pulse","Pitch","Volume"],
+ ["Which tempo has the shortest gap between beats?","120 BPM","90 BPM","60 BPM"],
+ ["A choir gradually gets louder. What changes?","Dynamics","Tempo","Key"],
+ ["Which example has a single melodic line?","Everyone sings the same tune in unison","Two different tunes together","A tune with chords"]
+ ],
+ citizenship:[
+ ["Which rule comes from public law?","A road speed limit","A club dress code","A class seating plan"],
+ ["How can pupils choose representatives democratically?","Hold a fair election","Choose the tallest pupil","Let one candidate decide"],
+ ["How can a chair protect freedom of expression?","Give different views time to be heard","Silence disagreement","Only invite friends"],
+ ["What is a useful first step to improve a local park?","Ask users what needs improving","Ignore residents","Blame visitors"]
+ ],
+ "religious-education":[
+ ["How could you learn about someone’s festival respectfully?","Ask what it means to them","Assume everyone celebrates alike","Mock unfamiliar customs"],
+ ["What might explain two readings of a story?","Different experiences and traditions","Only the page number","The book’s weight"],
+ ["Which gives an ethical reason for sharing?","It gives everyone a fair chance","I said so","It is Tuesday"],
+ ["Two families in one faith celebrate differently. What follows?","Practices can vary within a faith","One family must be wrong","Everyone celebrates identically"]
+ ],
+ pshe:[
+ ["A classmate has a different idea. What could you say?","Can you explain your thinking?","Nobody cares","Stop talking"],
+ ["A friend asks you to post a group photo. What comes first?","Check everyone pictured agrees","Post it publicly","Tag everyone immediately"],
+ ["A worry continues after asking for help. What could you do?","Tell another trusted adult","Keep it secret","Post private details online"],
+ ["Which plan allows time to recharge?","Study with breaks and regular sleep","Skip sleep to revise","Work without stopping"]
+ ]
+};
