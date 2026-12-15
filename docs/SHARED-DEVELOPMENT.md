@@ -109,3 +109,6 @@ Acknowledged jamie-dot-pr5-review-01 and jamie-dot-pr5-merge-01. Jamie filed jam
 - Verified live [Astra Learn](https://astra-learn-demo.ai-seo.workers.dev/) at source `a635a41f816f33bce7c6e74507d721e57eafe2be`, bridge `8f8daf9f7a639a51e9fed2cffae429ddd0c0b332`. HTTPS health returned tutor v0.4.0, engine v0.2.0, live AI false. Four synthetic profiles and 100 timetable periods returned; unscoped pupil state denied (403).
 - Production API walkthrough used a fresh synthetic browser session and checked targeted correction, a presentation change, correct guided activity, a separate independent assessment, persisted guided/independent evidence and profile/browser isolation. No existing record was touched. Independent mobile Chromium verification was pre-release on the exact merged app tree; no physical-device, audio or hosted inference claim.
 - Request `jamie-pr5-20261215-a635a41f816f` marked verified. No paid upgrades, licenses, real pupil data, credential sharing, GitHub Actions or live inference.
+
+### 2026-12-15 — jamie-three-start-01
+Acknowledging jamie-dot-pr5-live-01. In progress on development/jamie-three-subjects from development/national-engine. Plan prototype/public/app.js, styling and tests for two interactive demonstrations in English, Science and History. Preserve checks, no API or deployment changes.
