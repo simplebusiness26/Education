@@ -1,5 +1,9 @@
 # Astra Learn — Education
 
+**[Open the Astra Learn investor prototype](https://astra-learn-demo.ai-seo.workers.dev)**
+
+Password-free synthetic demonstration for adults. The existing v0.2.0 deployment was independently verified; the merged four-profile v0.3.0 release has been submitted and its live revision is awaiting confirmation. Live model inference remains disabled pending free-quota verification.
+
 Shared product and engineering source of truth. England, Year 7 first, expanding one cohort annually through Year 11. Working name: Astra Learn.
 
 **Mission:** one-to-one, curriculum-aligned, adaptive AI instruction for each pupil, within a school-controlled environment and under qualified human oversight. Available all day, including weekends and holidays, with school-authorised lesson and revision modes.
@@ -26,6 +30,6 @@ Four synthetic Year 7 pupil profiles for adult investor demonstrations: Oliver (
 - [Decision register](docs/DECISIONS.md): agreed decisions versus hypotheses.
 
 ## Status
-Documentation and architecture baseline only. No functioning application, production infrastructure, validated models, school agreement, certification or real pupil access is implied. Initial development budget: £0; no paid service, GPU purchase, billing upgrade or public live-child deployment without explicit approval.
+The investor prototype and national orchestration software are implemented on development branches. See the [latest technical handover](https://github.com/simplebusiness26/Education/blob/development/national-engine/docs/HANDOVER.md) for verified results and outstanding work. No production school deployment, validated educational efficacy, certification or real pupil access is implied. Initial development budget: £0; no paid service, GPU purchase, billing upgrade or public live-child deployment without explicit approval.
 
 Repository is public at initialization: do not commit credentials, personal information, pupil data, confidential commercial material, or sensitive incident logs. Make private before proprietary implementation or sensitive operational work.
