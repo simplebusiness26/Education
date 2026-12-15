@@ -169,3 +169,9 @@ PR #7 https://github.com/simplebusiness26/Education/pull/7 from development/jami
 ### 2026-12-15 — founder-future-mode-03
 - Founder clarified: Future must extend and use the entire existing orchestration engine, not a parallel tutor or direct browser-to-model path. A working minimum is a genuine lesson, pupil confusion, materially different generated diagram/explanation, independently marked fresh assessment, persisted completion, then the next scheduled lesson/subject.
 - Working on development/future-mode only. Extend core/provider contracts opt-in, preserving Classic behavior, model routing, existing safety/academic review, budget, evidence, retention, state and media boundaries. Explicitly distinguish connected components from unavailable PostgreSQL, audio/vision, and other unverified live capabilities. Do not represent a preview or fixture as completion.
+
+
+### 2026-12-15 — founder-future-mode-04
+- PR #9 branch integration 0732f6e2d53dba06e2aa8eadcb1a9974eb5bb903 adds opt-in generative turns in shared core/provider adapter, separate gated Future state/API and browser renderer. Fixture run passed circle-to-bar clarification, distinct independent assessment and retention.
+- Hardening commit d0e1b2429deadd127fbb6e5de7161873a6a6e537 blocks switching away from incomplete Future lesson, preserves welfare priority, stabilises generated question retention identity and corrects human-led timetable navigation. 5 syntax checks passed; 4 committed integration test bodies passed in V8 fixture harness with surrogate digest and clock (not native Node/browser or real AI). Browser progression still needs independent testing. Classic behavior unchanged by opt-in logic; regression not yet executed.
+- Next: verified account free entitlement and available neurons, genuine GPT-OSS 20B/120B and guard/verifier calls, native and browser regressions, review and bridge deployment. No live activation, no paid changes. No automation running due task limit.
