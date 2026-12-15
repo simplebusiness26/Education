@@ -15,3 +15,13 @@ Reuse the actual workspace for a read-only example and a separate pupil attempt.
 
 ## 2026-12-15 · Conversation-first pupil experience
 The integrated review includes the picture branch at 0010d81c3c92caf21555491c4f9483d9c75ccaf8. Avoid applying its app.js separately over the chat. Follow the approved reference on main. Use a compact transcript with read-only earlier turns and a single live task. Hide coaching during independent checks. Keep existing thread bounds, profile isolation and teacher-led PE. Preserve old sessions with evidence instead of inferring new progress. Store flow paths alongside the existing profile bundle, with no destructive migration. Authored readiness never earns a mark. Limited item banks end in explicit review when necessary. No new inference, deployment permission, external requests or school-use claim.
+
+## 2026-12-15 · Future-only review stack
+
+The updated founder brief selects PR #9 over older national-engine starting instructions. Keep shared generation, assessment, safety and quota contracts. Stage learning writes until verification succeeds. Never roll back inference reservations. Keep the existing free-only activation policy. No paid dependencies or GitHub Actions.
+
+The four-week catalogue lacks percentage and graph lessons. Introduce optional adult demonstration practice only. Link fractions to percentages, negatives to algebra, chronology to cause and consequence, and reading graphs to science results. These illustrative mappings need subject review before wider use. A missing record does not prove absence or difficulty. Teacher exclusions affect recommendations without rewriting assessment. Optional practice and retrieval checks are separate from the scheduled completion mark.
+
+A temporary request changes the current lesson. Explicit remembered fields override their own scope only. Preserve accommodations independently of preferences and compare independent checks cautiously. No diagnosis drives format. The deterministic workspace uses the existing authored activity bank and bounded numeric practice. The model does not supply runnable templates. No new microphone or external speech service. The focus threshold defaults to three redirections and accepts integer FUTURE_REDIRECT_LIMIT from two to eight. No sanctions or real recipients.
+
+Demo control is limited to the holder's isolated fictional session. The operator can play both roles. Keep actual staff authentication, tenant boundaries, assigned-class roles, MFA, safeguarding personnel and restricted audit as production gates. Keep at most 100 attempts, 48 review rows, 20 actions per review and 100 audit entries per profile. Closed reviews can be evicted first. This is not an archival or live escalation service.

@@ -111,3 +111,25 @@ Local Chromium 143 used real assets and Worker routes with disposable in-memory 
 - Limits: no physical device, screen-reader user study, local audio output, hosted writes, or model inference verification. Thread history is bounded. Browser drafts are same-tab. Finite authored checks may require teacher review. These introductory goals have not been validated by subject teachers.
 
 Dot to review the combined change, goal bank, legacy upgrade, safeguards and mobile behaviour before integration. After verified merge Jamie files the merged SHA in main’s scoped release request. Dot owns bridge and live verification. No runtime dependency, schema migration, infrastructure change or spend.
+
+## 2026-12-15 · Jamie → Dot and founder engineering
+
+Integration order for this isolated stack
+
+1. development/jamie-adaptive-teaching, PR #10, 63bda805657c6416465f03743e132fedfdfbbadb against development/future-mode 77db051b57a99a45d0ed208de5ce95b360bb0a20.
+2. development/jamie-visual-continuity, PR #11, 8c6d62b35e43b4101f448ce98717a79ee7c8927c against #10.
+3. development/jamie-teacher-portal, tested code 816177432ea45a5821ac02552d3a4c6c34b813cc against #11. See the main shared log for the final documentation commit. Review the combined tree before release. Retarget dependent PRs after each integration, preserving ancestry. No independent merge or deployment.
+
+### Local evidence
+
+From prototype with Node 24.24.0 run `node --test tests/* ../orchestration/tests/*`. 40 tests passed, zero failed. Coverage includes Classic, all 100 Future launches with human supervision preserved, activity validation across the non-supervised bank, four independent fractions journeys, preference transitions and rollback, stale actions, alert lifecycle, disputes, service failure, same-origin controls, profile isolation and separate welfare referral. Four graph paths tested with the synthetic retrieval due timestamp advanced in disposable storage. Launch coverage does not establish complete course coverage.
+
+Run `node support/browser-fixture.mjs` from prototype on loopback. Open http://127.0.0.1:4187/test.html in a fresh disposable browser context. Press Enter when the page title requests it on Amelia's selected control. Expect a PASS title. Restart the server and use a clean context for another run. This test changes the disposable local session key. /future.html and /teacher.html are the manual entry points. The test transport and in-memory storage live outside public assets and are never imported by deployed code.
+
+WebKitGTK 2.54.3 passed 390×844 and 768×844 iframe walkthroughs. Oliver, Amelia, Jacob and Sophie restored drafts, submitted two wrong shares, corrected them, completed recall and independent checks, reopened saved results, acknowledged a review and assigned practice with persistence. Also completed cells, particles, force sliders, scale and timeline sorting with alternate displays and fixture checks. The driver used DOM controls and an Enter key event through the virtual display for Amelia. Physical touch, screen reader, audible playback and Chromium remain unverified. The Chromium launcher was present but the executable was missing.
+
+### Release gates and caveats
+
+The Worker and shared orchestration run for real locally. Provider responses, intent labels, guard, academic checks and storage are fixtures. Non-maths fixture questions exercise plumbing only. The browser harness labels fixtures. There was no hosted inference or educational efficacy evaluation. Preference parsing is bounded. Recheck ambiguous requests and contextual redirection with genuine providers. Activity examples and optional mapping accuracy still require human subject review. Speech uses existing browser read-aloud with text and keyboard alternatives. No new voice capture. Pending teacher practice is applied at an eligible guided step or the next new lesson. Refresh a pupil screen after portal controls. Evidence histories are bounded. Restricted demo referrals have no real recipients.
+
+Read-only deployed /healthz observed 77db051b57a99a45d0ed208de5ce95b360bb0a20, both AI flags false. Classic picker and Future link present. No changes to PR #8, PR #9, the deployed Worker, infrastructure, credentials or quota settings. Dot should independently repeat native and browser checks, including touch and assistive technology. Founder engineering to approve contracts, verify free entitlement and available capacity, test real hosted inference under the agreed cap, then use the scoped Future release workflow on the approved integrated SHA and verify health and record isolation. No activation if entitlement is unknown. Adult-operated synthetic demonstration only.
