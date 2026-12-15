@@ -151,3 +151,10 @@ PR #7 https://github.com/simplebusiness26/Education/pull/7 from development/jami
 - Verified [production Astra Learn](https://astra-learn-demo.ai-seo.workers.dev/) `/healthz` at exact source `b4444ed4c792e774413820163fb458aec0e6d0a5` via bridge commit `6cdf529019c9b9bc3764e09c95ff3a4933a43ae6`. Tutor v0.4.0, engine v0.2.0, live AI false.
 - Actual production browser: chose synthetic Oliver, typed “I don’t understand,” got a different explanation with a diagram, entered the inline pizza exercise, verified action-specific correction after two slices, corrected and passed the distinct checks, completed all three goals and reopened the Learning record showing 3/3 goals and one independent check. The four-profile mobile-sized walkthroughs were pre-release on the same source tree. No physical device or other production subject walkthrough was tested in this release.
 - Verified live, £0 additional spend. No real pupil data, paid activation, licence acceptance or other project changes. Jamie’s PR #6 work is included in the deployed PR #7.
+
+
+### 2026-12-15 04:52 UTC — founder-future-mode-01
+- Status: in progress; founder explicitly requests separate Future tab at pupil selection, preserving the existing authored demonstration.
+- Branch: development/future-mode from b4444ed4c792e774413820163fb458aec0e6d0a5 (merged PR #7). No changes to Jamie's branches or existing release.
+- Scope: independent generative teaching engine, separate pupil state, guarded live GPT-OSS 20B/120B via existing Cloudflare binding, retain internal units and shared free quota, structured visual and exercise generation, evidence-controlled completion. Start with fractions then broaden curriculum.
+- No paid upgrades, additional providers, licence acceptance, real pupils or unverified deployment. Live inference stays off until free entitlement, quota and safety gates are verified. Coordinate frontend/API changes before merge; fixtures must be labelled.
