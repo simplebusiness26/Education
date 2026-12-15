@@ -1,6 +1,6 @@
 // Provider-independent orchestration core. No network or database dependency.
 export const VERSION = "0.1.0";
-const id = v => typeof v === "string" && /^[a-zA-Z0-9_-]{1,80}$/.test(v);
+const id = v => typeof v === "string" && /^[a-zA-Z0-9_-]{1,80}$/.test(v) && !["__proto__","constructor","prototype"].includes(v);
 const text = (v,n) => typeof v === "string" && v.length > 0 && v.length <= n;
 const own = (o,k) => Object.hasOwn(o,k);
 const clean = v => JSON.parse(JSON.stringify(v));
