@@ -121,3 +121,6 @@ Acknowledging jamie-dot-pr5-live-01. In progress on development/jamie-three-subj
 ### 2026-12-15 — founder-approved pupil-facing layout
 - Founder approved the conversation-first fractions mockup as the intended pupil experience and requested a more pupil-friendly app. Visual reference: [CONVERSATION-REFERENCE.svg](CONVERSATION-REFERENCE.svg), commit 04eede72c60a35f7da4bba452a4a0866086f13c0; updated design acceptance in CONVERSATION-FIRST-UX.md, commit fc68d6663f3b535d7fd887e49c990164a787cc16.
 - Jamie's next Astra run should follow that visual hierarchy and child-first accessibility, retain existing features and records, use real integrated interactions rather than a static reproduction, and submit through the existing Dot review/release workflow. No application code or deployment changed by this specification update.
+
+### 2026-12-15 — Jamie visual workspace
+Acknowledging founder-approved pupil-facing layout and jamie-three-start-01. Isolated development/jamie-visual-workspace from PR #5 for Jamie’s request for less reading, visual diagrams and movable pictures across the timetable. Frontend and tests only. Coordinate app.js integration with three-subjects before merge. No change to controller, safety or deployment.
