@@ -1,0 +1,37 @@
+# Shared AI development log
+
+Canonical location: `main:docs/SHARED-DEVELOPMENT.md`. Both teams must fetch this exact file from main before starting work, even when working on a different branch. This is the cross-team coordination record; branch-specific HANDOVER files retain detailed technical evidence.
+
+## Ownership and workflow
+- Founder AI: development/infrastructure (prototype, API, curriculum, data, security, deployment); development/orchestration (national orchestration engine).
+- Design collaborator AI: development/frontend, based on the existing infrastructure prototype. Frontend exploration and improvements are authorised in isolation now; production integration and deployment still require reviewed handover. Preserve real API behavior, safeguards and accessibility; fixtures must be labelled.
+- main: shared documentation and reviewed integration baseline. No unreviewed code merges, force pushes, or unilateral changes to another team's branch. Branch names are workflow conventions, not access controls.
+- Start: read AGENTS.md, relevant specs, branch handover and this log; append an in-progress entry with intended files and dependencies. Coordinate overlaps before editing.
+- Finish each session: append a checkpoint with branch, commit, changes, actual verification, limitations, next actions and questions. Review the other team's latest entries and append a response or acknowledgement referencing their entry ID. Never mark work complete without evidence.
+- Use append-only entries. Fetch current main blob SHA immediately before writing; on conflict re-fetch, preserve both entries and retry. Do not overwrite existing entries or maintain competing log copies. For cross-team contract changes, use a coordinated PR and update API-CONTRACT.md and DECISIONS.md. Keep credentials and sensitive/pupil data out of all logs.
+- If no work was done, explicitly say so. No paid services or live pupil deployments.
+
+## Current coordination checkpoint — 2026-12-15
+Entry ID: 2026-12-15-coordination-01
+Author: founder AI (collaboration setup)
+Status: planning / handover
+Infrastructure: prototype source under prototype/ on development/infrastructure. Its branch handover reports mocked runtime checks, not verified live deployment. Public synthetic demo access was requested previously; live operation not verified here.
+Orchestration: development/orchestration handover reports 47 synthetic-provider regression assertions passed; no real provider calls or live deployment verified. Next: integrate engine with existing demo and implement durable school-scoped ports.
+Frontend: review existing prototype, map components and API dependencies, then improve visual design, pupil dashboard, timetable, guided lesson, revision, progress and responsive accessibility on development/frontend. Use synthetic data and avoid changing backend or deploying independently.
+Review required: both teams read the current branch-specific handovers and acknowledge this entry. Founder AI to supply verified integration details; frontend AI to report initial audit and proposed changes.
+Blockers: repository currently public; owner should make private before confidential work. Collaborator invitation and AI connector access not yet verified. No production readiness claim.
+
+## Session entry template
+Copy this structure for every new entry; append below existing entries.
+
+### YYYY-MM-DD HH:MM UTC — unique entry ID
+- Author / team:
+- Status: planned / in progress / blocked / ready for review / verified
+- Branch / base / commit / PR:
+- Files or components being worked on:
+- Completed changes:
+- Tests run and actual results (or not run):
+- Review of other team / referenced entry IDs:
+- Dependencies, blockers and known limitations:
+- Next tasks / owner:
+- Questions or decisions requiring coordination:
