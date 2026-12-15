@@ -1,5 +1,8 @@
 # Astra Learn — one-to-one investor prototype
 
+## Public demonstration update
+Founder requested removal of the access key. The current release uses direct public entry, no login, a separate shared synthetic learning record (previous private state preserved), the existing shared daily AI cap and a cross-origin write check. Anyone with the URL can alter/reset the public record. No personal data or real children. Nine mock-runtime checks passed; live deployment is not verified. ClipMine direct-release trigger commit: e3907e58ceee6e2632bc0ca975fc9e01dfea334b. Older access-key setup instructions below are superseded for this public demo.
+
 Status: initial functional implementation, not deployed or ready for real pupils. One adult-operated demonstration account. No simulated child, no 180-pupil school. The UI is deliberately simple for the design collaborator's later handover.
 
 ## What is implemented
