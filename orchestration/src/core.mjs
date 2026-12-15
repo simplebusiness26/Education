@@ -53,7 +53,8 @@ function validateGenerated(v,o,q){
  if(q?.type==="choice"&&q.answer.length>=5&&v.text.toLowerCase().includes(q.answer.toLowerCase()))return false;
  return true;
 }
-export function createOrchestrator({auth,curriculum,schedule,store,budget,registry,providers,clock=()=>Date.now(),audit=async()=>{},maxCalls=12}){
+export function createOrchestrator({auth,curriculum,schedule,store,budget,registry,providers,clock=()=>Date.now(),audit=async()=>{},digest,maxCalls=12,timeoutMs=10000}){
+ if(typeof digest!=="function"||!Number.isInteger(maxCalls)||maxCalls<1||maxCalls>10000||!Number.isInteger(timeoutMs)||timeoutMs<1||timeoutMs>30000)throw fail("INVALID_CONFIGURATION");
  for(const [port,method] of [[auth,"resolve"],[curriculum,"load"],[schedule,"authorise"],[store,"transact"],[budget,"reserve"]])if(typeof port?.[method]!=="function")throw fail("MISSING_PORT");
  const invoke=async (role,method,payload,ctx,trace)=>{
  const meta=registry[role],p=providers[role];
@@ -62,7 +63,7 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
  const reservation=await budget.reserve({day:today(clock()),schoolId:ctx.schoolId,pupilId:ctx.pupilId,units:meta.units,role,requestId:ctx.requestId,ordinal:trace.length,limit:maxCalls});
  if(!reservation?.ok)throw fail("QUOTA_EXHAUSTED");
  const entry={role,model:meta.id,mode:meta.mode,result:"failed"};trace.push(entry);
- const result=await p[method](clean(payload));entry.result="returned";
+ let timer;let result;try{result=await Promise.race([p[method](clean(payload)),new Promise((_,reject)=>{timer=setTimeout(()=>reject(fail("PROVIDER_TIMEOUT")),timeoutMs);})]);}finally{clearTimeout(timer);}entry.result="returned";
  return {result,mode:meta.mode};
  };
  async function generate(o,q,plan,e,ctx,trace,reason){
@@ -87,17 +88,19 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
  }
  async function execute(credential,cmd){
  if(!cmd||!id(cmd.requestId)||!["start","answer","help","pause","resume","end","status"].includes(cmd.action))throw fail("INVALID_COMMAND");
+ if(JSON.stringify(cmd).length>2048)throw fail("INVALID_COMMAND");
  const actor=await auth.resolve(credential); // Trusted auth boundary, never take actor role or tenant from cmd.
  if(!actor||!id(actor.schoolId)||!id(actor.pupilId)||!["pupil","teacher"].includes(actor.role))throw fail("ACCESS_DENIED");
  if(["pause","resume","end"].includes(cmd.action)&&actor.role!=="teacher")throw fail("ACCESS_DENIED");
  const ctx={schoolId:actor.schoolId,pupilId:actor.pupilId,requestId:cmd.requestId};
  const trace=[];
+ const commandDigest=await digest(fingerprint(cmd));if(!/^[a-f0-9]{64}$/.test(commandDigest))throw fail("INVALID_DIGEST");
  const response=await store.transact(scopeKey(ctx),async(state)=>{
  state ||= initialState();
- if(cmd.action==="status")return {state,result:view(state,null,[])};
+ if(cmd.action==="status"){let q=null;const s=state.active;if(s&&["guided","independent"].includes(s.stage)){const o=validateObjective(await curriculum.load(ctx.schoolId,s.objectiveId),ctx,s.objectiveId);if(o.version!==s.objectiveVersion)throw fail("CURRICULUM_VERSION_CHANGED");q=o.questions.find(q=>q.id===s.questionId)||null;}return {state,result:view(state,q,[],state.lastFeedback)};}
  if(own(state.receipts,cmd.requestId)){
  const old=state.receipts[cmd.requestId];
- if(old.action!==cmd.action||old.actorRole!==actor.role||old.fingerprint!==fingerprint(cmd))throw fail("REQUEST_ID_CONFLICT");
+ if(old.action!==cmd.action||old.actorRole!==actor.role||old.fingerprint!==commandDigest)throw fail("REQUEST_ID_CONFLICT");
  return {state,result:clean(old.result)};
  }
  if(!Number.isInteger(cmd.expectedRevision)||cmd.expectedRevision!==state.revision)throw fail("STALE_REVISION");
@@ -122,16 +125,16 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
  q=o.questions.find(q=>q.id===s.questionId);
  if(!q)throw fail("QUESTION_UNAVAILABLE");
  e=state.evidence[o.id]||{attempts:0,correct:0,wrong:0,independent:0,assisted:0,completed:0,lastAt:null,misconceptions:[]};
- if(cmd.action==="pause"){s.stage="paused";feedback.text="Lesson paused by staff.";}
+ if(cmd.action==="pause"){if(s.stage==="awaiting-teacher")throw fail("WELFARE_REVIEW_REQUIRED");s.stage="paused";feedback.text="Lesson paused by staff.";}
  if(cmd.action==="resume"){if(s.stage!=="paused")throw fail("CANNOT_RESUME");s.stage="guided";feedback.text="Lesson resumed by staff.";}
- if(cmd.action==="end"){s.stage="ended";feedback.text="Lesson ended by staff.";}
+ if(cmd.action==="end"){if(s.stage==="awaiting-teacher")throw fail("WELFARE_REVIEW_REQUIRED");s.stage="ended";feedback.text="Lesson ended by staff.";}
  if(cmd.action==="help"){
  if(!text(cmd.message,400))throw fail("INVALID_COMMAND");
  // Local urgent rule first; otherwise the input classifier must explicitly clear or classify.
  let intent=localIntent(cmd.message);
  if(!intent){try{const screened=await invoke("safety","screen",{kind:"input",text:cmd.message},ctx,trace);intent=["SAFE","WELFARE","OFFTOPIC","INTEGRITY","UNSAFE"].includes(screened.result)?screened.result.toLowerCase():"unavailable";}catch{intent="unavailable";}}
  if(intent==="welfare"){
- s.stage="awaiting-teacher";state.outbox.push({id:cmd.requestId,kind:"restricted-welfare-referral",createdAt:now,objectiveId:o.id});feedback.text="Thank you for telling me. Please speak to a trusted adult or responsible school staff member. This demonstration has no live safeguarding staff.";
+ if(s.stage!=="awaiting-teacher")state.outbox.push({id:cmd.requestId,kind:"restricted-welfare-referral",createdAt:now,objectiveId:o.id});s.stage="awaiting-teacher";feedback.text="Thank you for telling me. Please speak to a trusted adult or responsible school staff member. This demonstration has no live safeguarding staff.";
  }else if(s.stage==="awaiting-teacher"||s.stage==="paused")throw fail("LESSON_PAUSED");
  else if(intent==="offtopic"){feedback.text="Return to the current learning objective: "+o.title+".";}
  else if(intent==="integrity"){feedback.text="Try the question yourself. I can help you understand the method.";}
@@ -153,9 +156,9 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
  }
  }
  }
- state.revision++;
+ state.revision++;state.lastFeedback=clean(feedback);
  const result=view(state,q,trace,feedback);
- state.receipts[cmd.requestId]={action:cmd.action,actorRole:actor.role,fingerprint:fingerprint(cmd),result:clean(result)};
+ state.receipts[cmd.requestId]={action:cmd.action,actorRole:actor.role,fingerprint:commandDigest,result:clean(result)};
  state.receiptOrder.push(cmd.requestId);
  while(state.receiptOrder.length>100)delete state.receipts[state.receiptOrder.shift()];
  return {state,result};
