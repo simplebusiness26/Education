@@ -16,7 +16,7 @@ const correct=s=>s.options.find(x=>{const [a,b]=x.split("/").map(Number);return 
 const wrong=s=>s.options.find(x=>x!==correct(s));
 test("orchestration drives the existing pupil flow",async()=>{
  const {demo,st}=setup();let b=await demo.load(),s=await demo.start(b,"d1-p1","lesson");
- assert.equal(s.orchestrationVersion,"0.1.1");assert.equal(s.subject,"Mathematics");
+ assert.equal(s.orchestrationVersion,"0.2.0");assert.equal(s.subject,"Mathematics");
  s=await demo.action(b,"answer",{sessionId:s.id,revision:s.revision,index:s.index,choice:wrong(s)});
  assert.equal(s.wrong,1);assert.equal((await demo.progress(b)).events[0].outcome,"incorrect");
  const q=s.index;const rev=s.revision;
@@ -53,7 +53,7 @@ test("public Worker routes and cross-origin protection",async()=>{
  const st=storage(),env={},obj=new PupilState({storage:st},env);
  env.PUPIL_STATE={idFromName:n=>n,get:()=>obj};
  const get=async p=>worker.fetch(new Request("https://demo.invalid"+p),env);
- assert.equal((await (await get("/healthz")).json()).orchestrationVersion,"0.1.1");
+ assert.equal((await (await get("/healthz")).json()).orchestrationVersion,"0.2.0");
  assert.equal((await (await get("/api/config")).json()).liveAIEnabled,false);
  assert.equal((await (await get("/api/curriculum")).json()).timetable.length,20);
  const denied=await worker.fetch(new Request("https://demo.invalid/api/reset",{method:"POST",headers:{Origin:"https://other.invalid","Content-Type":"application/json"},body:'{"confirm":"RESET DEMO"}'}),env);
