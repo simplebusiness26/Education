@@ -106,3 +106,21 @@ test("single-item topics have a distinct personalised independent question",asyn
  }
  assert.equal(seen.size,40);
 });
+
+test("picture prompts and captions cover the public activity bank",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const {ACTIVITIES,activityFor}=await import("../src/activities.js");
+ const source=readFileSync(new URL("../public/app.js",import.meta.url),"utf8");
+ // Read only the two static catalogues, without booting the browser.
+ const catalogue=name=>JSON.parse(source.split("const "+name+"=")[1].split(";")[0].replace(/([,{]\s*)([a-z]+):/g,'$1"$2":'));
+ const cards=catalogue("pictureCards"),goals=catalogue("pictureGoals");
+ for(const id of Object.keys(ACTIVITIES)){
+  const a=activityFor(id);
+  if(a.kind==="pizza-sharing")continue;
+  if(a.diagram){assert.ok(goals[a.diagram],id);continue;}
+  const [items,groups]=cards[id];
+  assert.equal(items.split("|").length,a.items.length,id);
+  for(const card of items.split("|"))assert.match(card,/^\S+ .+$/,id);
+  if(a.groups)assert.equal(groups.split("|").length,a.groups.length,id);
+ }
+});
