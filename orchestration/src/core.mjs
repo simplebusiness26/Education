@@ -144,7 +144,7 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
     const guard=await invoke("safety","screen",{kind:"output",text:JSON.stringify({text:candidate.text,diagram:candidate.diagram,question:publicQuestion(candidate.question)})},ctx,trace);
     if(guard.result!=="SAFE")throw fail("OUTPUT_SAFETY_REJECTED");
     const modes=[g.mode,verification.mode,guard.mode];
-    s.generatedSignatures=[...(s.generatedSignatures||[]),candidate.signature];s.generatedQuestion=candidate.question;s.questionId=candidate.question.id;s.used.push(s.questionId);s.generatedText=candidate.text;s.generatedDiagram=candidate.diagram;
+    s.generatedSignatures=[...(s.generatedSignatures||[]),candidate.signature];s.generatedQuestion=candidate.question;s.questionId=candidate.question.id;s.used.push(s.questionId);s.generatedText=candidate.text;s.generatedDiagram=candidate.diagram;s.generatedSource=modes.every(x=>x==="live")?"live-checked":"fixture-checked";
     return {question:candidate.question,feedback:{text:stage==="independent"?"Try this new question independently.":candidate.text,diagram:candidate.diagram,source:modes.every(x=>x==="live")?"live-checked":"fixture-checked",sourceIds:candidate.sourceIds,reason:role}};
    }catch(error){if(["QUOTA_EXHAUSTED","OUTPUT_SAFETY_REJECTED"].includes(error.code))throw error;}
   }
@@ -191,7 +191,7 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
  if(!q)throw fail("QUESTION_UNAVAILABLE");
  e=state.evidence[o.id]||{attempts:0,correct:0,wrong:0,independent:0,assisted:0,completed:0,lastAt:null,misconceptions:[]};
  if(cmd.action==="pause"){if(s.stage==="awaiting-teacher")throw fail("WELFARE_REVIEW_REQUIRED");s.stage="paused";feedback.text="Lesson paused by staff.";}
- if(cmd.action==="resume"){if(s.stage!=="paused"||s.exhausted===true)throw fail("CANNOT_RESUME");s.stage="guided";feedback.text="Lesson resumed by staff.";}
+ if(cmd.action==="resume"){if(s.stage!=="paused"||s.exhausted===true)throw fail("CANNOT_RESUME");s.stage="guided";feedback.text="Lesson resumed by staff.";if(generative){feedback.text=s.generatedText||feedback.text;feedback.diagram=s.generatedDiagram||null;feedback.source=s.generatedSource||"deterministic-policy";}}
  if(cmd.action==="end"){if(s.stage==="awaiting-teacher")throw fail("WELFARE_REVIEW_REQUIRED");s.stage="ended";feedback.text="Lesson ended by staff.";}
  if(cmd.action==="help"){
  if(!text(cmd.message,400))throw fail("INVALID_COMMAND");
@@ -229,7 +229,7 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
  state.evidence[o.id]=e;
  if(s.stage!=="completed"){
  const basePlan=pedagogicalPlan(e,s.stage),plan=typeof guidePlan==="function"?guidePlan(basePlan,{objective:o,evidence:e,stage:s.stage}):basePlan,next=nextQuestion(o,s,plan);
- if(generative){const r=await generateLesson(o,s,plan,e,ctx,trace,ok?"independent-check":s.wrong>=2?"persistent-misconception":"incorrect-answer");q=r.question;feedback=r.feedback;}
+ if(generative){const r=await generateLesson(o,s,plan,e,ctx,trace,ok?"independent-check":s.wrong>=2?"persistent-misconception":"incorrect-answer");q=r.question;feedback=r.feedback;if(ok)feedback.text="Correct. Now try this new question independently."; }
  else if(!next){s.stage="paused";s.exhausted=true;feedback={text:"No unused approved questions remain. A teacher must review the next activity.",source:"deterministic-policy",sourceIds:[]};}
  else{q=next;s.questionId=q.id;s.used.push(q.id);if(!ok)feedback=await generate(o,q,plan,e,ctx,trace,s.wrong>=2?"persistent-misconception":"incorrect-answer");}
  }
