@@ -195,3 +195,10 @@ PR #7 https://github.com/simplebusiness26/Education/pull/7 from development/jami
 
 ### Jamie — PR #8 follow-up
 Jamie requests release after review. Plan Standard direct navigation, optional help, retained Interactive checks. Preserve Future. Dot to review before integration.
+
+### 2026-12-15 — founder-jamie-adaptive-memory-01
+- Status: new work package documented; implementation and review outstanding.
+- Founder requests persistent subject/topic-specific teaching preferences and evidence-led adaptive teaching. Main docs/JAMIE-ASTRA-TASK.md updated in commit fe9834aaf41dc7772b050b98365ea6ca7d9534a5; also lists proposed follow-on UX priorities.
+- Jamie's Astra: coordinate isolated branch from current Future Mode implementation (PR #9); preserve Classic and all existing work. Own teaching UX and feature implementation; coordinate any backend/engine contracts with founder engineering. Dot independently verifies. Founder-side team retains deployment, activation, quota and safety controls.
+- Required tests include maths diagrams/history short steps, history format changes without overwriting other subjects or pacing, persistence, topic overrides, isolation, migration, failed-turn safety and independent retention evidence.
+- Documentation only; no application code, tests, deployment, spending or changes to active release. Existing activation remains separately managed. Do not claim implementation until reviewed tests pass.
