@@ -55,7 +55,7 @@ function validateGenerated(v,o,q){
  if(q?.type==="choice"&&q.answer.length>=5&&v.text.toLowerCase().includes(q.answer.toLowerCase()))return false;
  return true;
 }
-export function createOrchestrator({auth,curriculum,schedule,store,budget,registry,providers,clock=()=>Date.now(),audit=async()=>{},digest,maxCalls=12,timeoutMs=10000,allowLive=false,admission,inputPolicy,assessment,retention}){
+export function createOrchestrator({auth,curriculum,schedule,store,budget,registry,providers,clock=()=>Date.now(),audit=async()=>{},digest,maxCalls=12,timeoutMs=10000,allowLive=false,admission,inputPolicy,assessment,retention,initialEvidence,teachingContext,authoredFallback,guidePlan}){
  if(typeof digest!=="function"||!Number.isInteger(maxCalls)||maxCalls<1||maxCalls>10000||!Number.isInteger(timeoutMs)||timeoutMs<1||timeoutMs>30000)throw fail("INVALID_CONFIGURATION");
  for(const [port,method] of [[auth,"resolve"],[curriculum,"load"],[schedule,"authorise"],[store,"transact"],[budget,"reserve"]])if(typeof port?.[method]!=="function")throw fail("MISSING_PORT");
  const invoke=async (role,method,payload,ctx,trace)=>{
@@ -82,10 +82,11 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
  return {result,mode:meta.mode};
  };
  async function generate(o,q,plan,e,ctx,trace,reason){
- const fallback=reason=>({text:o.fallback,source:"authored-fallback",sourceIds:o.sources.map(x=>x.id),reason});
+ const fallback=reasonCode=>{const authored=typeof authoredFallback==="function"?authoredFallback({objective:o,question:q,plan,evidence:e,reason}):o.fallback;return {text:safeText(authored,900)?authored:o.fallback,source:"authored-fallback",sourceIds:o.sources.map(x=>x.id),reason:reasonCode};};
  if(!plan.allowHint)return {text:"Try this question independently. You can request help if needed.",source:"deterministic-policy",sourceIds:[]};
  // Never send personal IDs, raw help text, sensitive records or other pupils' history.
  const context={objective:o.title,subject:o.subject,sources:o.sources.map(({id,excerpt})=>({id,excerpt})),question:q.prompt,strategy:plan.strategy,difficulty:plan.difficulty,evidence:{attempts:e?.attempts||0,wrong:e?.wrong||0,independent:e?.independent||0}};
+ if(typeof teachingContext==="function")context.presentation=teachingContext({objective:o,plan,evidence:e,reason});
  let rejected=false;
  for(const role of selectRoute({plan,objective:o,reason,registry})){
  try{
@@ -128,7 +129,7 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
  if(authorised!==true)throw fail("TIMETABLE_DENIED");
  o=validateObjective(await curriculum.load(ctx.schoolId,cmd.objectiveId),ctx,cmd.objectiveId);
  if(o.humanLed===true)throw fail("HUMAN_LED_ACTIVITY");
- e=state.evidence[o.id];const plan=pedagogicalPlan(e,"guided");
+ e=state.evidence[o.id]|| (typeof initialEvidence==="function"?initialEvidence(o.id):undefined);const basePlan=pedagogicalPlan(e,"guided");const plan=typeof guidePlan==="function"?guidePlan(basePlan,{objective:o,evidence:e,stage:"guided"}):basePlan;
  s={objectiveId:o.id,objectiveVersion:o.version,mode:cmd.mode,stage:"guided",used:[],questionId:null,correct:0,wrong:0,support:0};
  q=nextQuestion(o,s,plan);s.questionId=q.id;s.used.push(q.id);state.active=s;
  feedback=await generate(o,q,plan,e,ctx,trace,"lesson-start");
@@ -155,7 +156,7 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
  else if(intent==="offtopic"){feedback.text="Return to the current learning objective: "+o.title+".";}
  else if(intent==="integrity"){feedback.text="Try the question yourself. I can help you understand the method.";}
  else if(intent!=="safe"){feedback.text="I cannot safely respond to that request. Ask a responsible adult or use the approved lesson materials.";}
- else{s.support++;s.stage="guided";feedback=await generate(o,q,pedagogicalPlan(e,"guided"),e,ctx,trace,"help");}
+ else{s.support++;s.stage="guided";const pe=e.attempts?e:(typeof initialEvidence==="function"?initialEvidence(o.id):e);const basePlan=pedagogicalPlan(pe,"guided");const plan=typeof guidePlan==="function"?guidePlan(basePlan,{objective:o,evidence:pe,stage:"guided"}):basePlan;feedback=await generate(o,q,plan,pe,ctx,trace,"help");}
  }
  if(cmd.action==="answer"){
  if(!["guided","independent"].includes(s.stage))throw fail("LESSON_PAUSED");
@@ -167,7 +168,7 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
  if(retention)e.retention=retention(e.retention,{id:cmd.requestId,itemId:o.version+"-"+q.id,at:now,correct:ok,independent});
  state.evidence[o.id]=e;
  if(s.stage!=="completed"){
- const plan=pedagogicalPlan(e,s.stage),next=nextQuestion(o,s,plan);
+ const basePlan=pedagogicalPlan(e,s.stage),plan=typeof guidePlan==="function"?guidePlan(basePlan,{objective:o,evidence:e,stage:s.stage}):basePlan,next=nextQuestion(o,s,plan);
  if(!next){s.stage="paused";s.exhausted=true;feedback={text:"No unused approved questions remain. A teacher must review the next activity.",source:"deterministic-policy",sourceIds:[]};}
  else{q=next;s.questionId=q.id;s.used.push(q.id);if(!ok)feedback=await generate(o,q,plan,e,ctx,trace,s.wrong>=2?"persistent-misconception":"incorrect-answer");}
  }
