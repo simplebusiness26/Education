@@ -2,7 +2,7 @@
 
 **[Open the Astra Learn investor prototype](https://astra-learn-demo.ai-seo.workers.dev)**
 
-Password-free synthetic demonstration for adults. The existing v0.2.0 deployment was independently verified; the merged four-profile v0.3.0 release has been submitted and its live revision is awaiting confirmation. Live model inference remains disabled pending free-quota verification.
+Password-free synthetic demonstration for adults. The merged four-profile interactive prototype (PR #5, v0.4.0) was independently verified live by Dot; see [release verification](docs/JAMIE-RELEASE-REQUEST.json). Live model inference remains disabled pending free-quota verification.
 
 Shared product and engineering source of truth. England, Year 7 first, expanding one cohort annually through Year 11. Working name: Astra Learn.
 
@@ -11,7 +11,7 @@ Shared product and engineering source of truth. England, Year 7 first, expanding
 **Delivery order:** founder/infrastructure AI builds a functional synthetic-data prototype first. Design collaborator and their AI redesign the working frontend after an explicit handover. Both use this repository; do not independently invent incompatible backends or product requirements.
 
 ## Jamie — active development task
-**[Interactive teaching experience — implementation brief](docs/JAMIE-ASTRA-TASK.md)** · [Deployment workflow](docs/JAMIE-DEPLOYMENT.md) · [Release request](docs/JAMIE-RELEASE-REQUEST.json)
+**[Current priority: conversation-first pupil UI](docs/CONVERSATION-FIRST-UX.md)** · [Interactive teaching implementation brief](docs/JAMIE-ASTRA-TASK.md) · [Deployment workflow](docs/JAMIE-DEPLOYMENT.md) · [Release request](docs/JAMIE-RELEASE-REQUEST.json)
 
 ## Product experience
 Astra Learn is a curriculum-led conversational AI tutor, not an online homework assignment system. It teaches first, explains concepts through text, speech, diagrams and guided activities where supported, answers educational questions, checks understanding and changes its approach according to each pupil's prior knowledge, individual accessibility adjustments, presentation preferences and actual learning evidence. It preserves academic challenge and common curriculum objectives, with qualified teacher oversight. It uses shared models and independent pupil memory; no separate model per child or fixed learning-style categories.
