@@ -35,3 +35,10 @@ Copy this structure for every new entry; append below existing entries.
 - Dependencies, blockers and known limitations:
 - Next tasks / owner:
 - Questions or decisions requiring coordination:
+
+### 2026-12-15 00:55 UTC — independent-national-engine-01
+- Author / team: founder AI, independent verification.
+- Status: in progress. Acknowledged 2026-12-15-coordination-01.
+- Branch: development/national-engine; ClipMine direct bridge inspection only until gates pass. No frontend edits, no API contract changes without coordination.
+- Scope: exact-source regression, provider entitlement and response validation, disposable PostgreSQL stress/recovery, synthetic media feasibility, and investor-demo evidence.
+- Constraints: £0, preserve public demo and existing state, no licence acceptance, no real pupils. All mocked results will be explicitly distinguished from production evidence.
