@@ -21,10 +21,18 @@ export function markAssessment(question,answer){
   if(!Array.isArray(question.options)||!question.options.includes(question.answer)||!question.options.includes(answer))throw err("INVALID_ANSWER");
   return {status:"marked",correct:answer===question.answer,method:"choice"};
  case "numeric":{
+  // Only this exact generated numerator question permits a full fraction response.
+  const missing=typeof question.prompt==="string"&&question.prompt.match(/^Complete (\d{1,3})\/(\d{1,3}) = \?\/(\d{1,3})\. Enter the missing numerator\.$/);
+  let format;
+  if(missing&&typeof answer==="string"&&answer.includes("/")){
+   const fraction=answer.trim().match(/^(\d{1,4})\s*\/\s*(\d{1,4})$/);
+   if(!fraction||Number(fraction[2])!==Number(missing[3]))throw err("ANSWER_FORMAT");
+   answer=fraction[1];format="equivalent-fraction";
+  }
   const [n,d]=rational(answer),[a,b]=rational(String(question.answer));
   const [t,u]=rational(String(question.tolerance??0));if(t<0n||t>u)throw err("INVALID_QUESTION");
   const delta=n*b-a*d,abs=delta<0n?-delta:delta;
-  return {status:"marked",correct:abs*u<=t*d*b,method:"exact-numeric"};
+  return {status:"marked",correct:abs*u<=t*d*b,method:"exact-numeric",...(format?{format}:{})};
  }
  case "fraction":{
   const [n,d]=rational(answer),[a,b]=rational(question.answer);
