@@ -12,3 +12,6 @@ New decisions: record date, author, status (proposed/approved/superseded), alter
 
 ## 2026-12-15 · Jamie teaching PR, pending review
 Reuse the actual workspace for a read-only example and a separate pupil attempt. Keep demonstration and reflection navigation in the UI. Only verified answers affect marks. Unsubmitted controls use tab session storage scoped to synthetic session, profile, lesson/mode and activity. Existing server evidence remains authoritative. Keep legacy question behaviour for old callers. Add original transfer items to the personalised path only. No live inference or new service.
+
+## 2026-12-15 · Conversation-first pupil experience
+The integrated review includes the picture branch at 0010d81c3c92caf21555491c4f9483d9c75ccaf8. Avoid applying its app.js separately over the chat. Follow the approved reference on main. Use a compact transcript with read-only earlier turns and a single live task. Hide coaching during independent checks. Keep existing thread bounds, profile isolation and teacher-led PE. Preserve old sessions with evidence instead of inferring new progress. Store flow paths alongside the existing profile bundle, with no destructive migration. Authored readiness never earns a mark. Limited item banks end in explicit review when necessary. No new inference, deployment permission, external requests or school-use claim.

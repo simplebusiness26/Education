@@ -27,3 +27,14 @@ Prototype contract tests: correct four-week timetable; same fictional pupil rece
 
 ## Interactive teaching proposal · 15 December 2026
 Existing tutor start/state and guided responses add optional activity.firstStep (sequence item ID) or activity.firstGroup (group ID for the first sort item). These model one operation, never the full key. No new endpoint or write format. POST /api/tutor/activity still verifies the active guided session, revision and bounded payload before returning authored feedback. PE uses /api/tutor/human-activity for planning only. Personalised single-item topics gain an opaque transfer question ID. Clients must return the current index unchanged. The legacy API is unchanged.
+
+## Conversation flow v1 · proposed in Jamie’s conversation PR
+POST /api/tutor/start accepts flowVersion: 1 alongside lessonId and mode. Older lessons and API callers work as before until enrolled. Once enrolled, the server preserves the flow even when a client omits the flag. An existing answered session keeps its current engine item, attempts and stage with a single legacy goal. PE stays on human-activity with no physical attainment score.
+
+The lesson response adds flow.version, topic, goals, goal (zero based), passed (independent goals only), phase, example (public illustrative activity), diagram, review (retry count) and legacy. Tutor turns may include diagram as a zero-based goal number. GET /api/tutor/state includes progress.goals with lessonId, passed, total and review. Revision keys are separate. Browser drafts are not evidence.
+
+- intro → message signalling readiness → practice (activity), pair (fraction bar) or apply (final engine question).
+- A verified practice or pair response enters reflect. Readiness moves to check. Reflection itself is unmarked.
+- POST /api/tutor/goal accepts sessionId, revision, index and one choice from the public item during pair or check only. Wrong check or scaffolding consumes the check and returns to practice. A passed check records evidence and advances. Two consumed items without success lead to review.
+- apply and independent use the existing answer endpoint. The engine owns final assessment and exhaustion. Completion needs independent success. No guided question is offered as a new independent check after hints.
+- Paused, awaiting-help and completed engine states take precedence. Existing stale revision, profile, welfare and request validation apply. Message intents are bounded and authored. Only canonical labels are retained for natural-language pupil requests. No provider or credential changes.
