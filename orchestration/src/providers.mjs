@@ -19,10 +19,15 @@ function lessonContract(c){
  const sourceId=c.sources?.[0]?.id;
  const allowedKinds=["bar","circle","grid","objects","number-line"];
  const kind=allowedKinds.find(k=>k!==c.previous?.diagram?.kind);
+ const used=Array.isArray(c.usedPrompts)?c.usedPrompts:[];
+ const planned=Array.from({length:50},(_,i)=>{const denominator=3+i%11,numerator=1+Math.floor(i/11)%(denominator-1),multiplier=2+Math.floor(i/11)%5;return {kind:"equivalent-numerator",numerator,denominator,multiplier};})
+  .filter(e=>e.numerator*2!==e.denominator&&!used.some(q=>typeof q==="string"&&q.toLowerCase().startsWith("complete "+e.numerator+"/"+e.denominator+" = ?/"+e.denominator*e.multiplier+".")));
+ const e=planned[c.retryFormat&&planned.length>1?1:0]||{kind:"equivalent-numerator",numerator:1,denominator:3,multiplier:2};
  const example={text:guided?"Write a short explanation for this objective here.":"Try this new check by yourself.",sourceIds:[sourceId],
   diagram:fractions&&guided?{kind,parts:4,selected:2,label:"Two of four pieces"}:null,
-  exercise:fractions?{kind:"equivalent-numerator",numerator:1,denominator:3,multiplier:2}:{kind:"choice",prompt:"Write a question about the source here",options:["First distinct choice","Second distinct choice","Third distinct choice"],answer:"First distinct choice"}};
+  exercise:fractions?e:{kind:"choice",prompt:"Write a question about the source here",options:["First distinct choice","Second distinct choice","Third distinct choice"],answer:"First distinct choice"}};
  return " OUTPUT CONTRACT: Send a single JSON object with these exact keys and JSON types, not prose or Markdown. Shape example only; create your own accurate content and do not repeat a used question. "+JSON.stringify(example)+
+  (fractions?" For fractions, use the exact exercise integers shown in this output contract. They were selected to avoid repeating an earlier question. Generate the teaching explanation yourself, but never solve that exercise in the explanation.":"")+
   ". The diagram is "+(fractions&&guided?"required, with integer counts; its fraction must be a different example from the exercise. If there is a previous diagram, choose a different kind from it.":"always null at this stage.")+
   " Use only real source IDs from the request and keep the explanation short. No extra keys, answer keys in the explanation, angle brackets, links or LaTeX."+
   (c.retryFormat?" A prior attempt failed this exact output contract. Match the key names, types, source IDs and required diagram now.":"");

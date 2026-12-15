@@ -181,3 +181,14 @@ test("one invalid hosted candidate gets one bounded retry with schema-specific i
  assert.equal(v.status,200);assert.equal(v.feedbackSource,"live-checked");
  assert.equal(attempts,2);assert.equal(calls.length,1);
 });
+
+test("live adapter proposes a fresh fractions task instead of copying a previous example",async()=>{
+ const {makeModelProvider}=await import("../../orchestration/src/providers.mjs");
+ let prompt;
+ const p=makeModelProvider(async(_,options)=>{prompt=options.messages[0].content;return {response:"{}"};},"@cf/openai/gpt-oss-20b");
+ await p.teach({generative:true,objectiveId:"mathematics-1",stage:"guided",sources:[{id:"lesson-reference"}],
+  previous:{diagram:{kind:"bar"}},usedPrompts:["complete 1/3 = ?/6. enter the missing numerator."]});
+ assert.match(prompt,/"kind":"circle"/);
+ assert.match(prompt,/"kind":"equivalent-numerator","numerator":1,"denominator":4,"multiplier":2/);
+ assert.match(prompt,/use the exact exercise integers/);
+});
