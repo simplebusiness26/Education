@@ -1,0 +1,81 @@
+<!doctype html><meta charset="utf-8"><title>Running</title>
+<iframe height="844" width="390" title="Astra browser test"></iframe>
+<script type="module">
+const f=document.querySelector("iframe"),doc=()=>f.contentDocument;
+const el=id=>doc().getElementById(id),button=name=>[...doc().querySelectorAll("button")].find(b=>b.textContent===name&&b.offsetWidth);
+let step="";
+async function wait(fn,label){
+ step=label;
+ for(let i=0;i<150;i++){if(fn())return;await new Promise(r=>setTimeout(r,20))}
+ throw Error(label);
+}
+async function go(path){
+ await new Promise(resolve=>{f.onload=resolve;f.src=path});
+ f.contentWindow.addEventListener("error",e=>document.title="FAIL "+e.message);
+}
+function check(){
+ if(doc().documentElement.scrollWidth>f.clientWidth)throw Error("overflow "+doc().documentElement.scrollWidth);
+}
+async function click(label){
+ await wait(()=>button(label)&&!button(label).disabled,label);
+ button(label).click();
+ await wait(()=>!el("backToProfiles")?.disabled,"response "+label);
+ check();
+}
+async function send(value){
+ if(value!==undefined){
+  const input=doc().querySelector('#assessment input');
+  input.value=value;input.dispatchEvent(new Event("input"));
+ }
+ await click("Send my answer");
+}
+async function select(name){
+ await go("/future.html");await click("Choose "+name);
+}
+try{
+ for(const [i,name] of ["Oliver","Amelia","Jacob","Sophie"].entries()){
+  f.width=i===1?768:390;document.title=name+" "+f.width;
+  await select(name);await click("Open lesson");
+  if(i===1){
+   await wait(()=>button("2/4"),"keyboard start");
+   button("2/4").focus();
+   document.title="KEY · Press Enter on two quarters";
+   await wait(()=>el("assessment").innerText.includes("2 quarters selected")||el("assessment").innerText.includes("2/4")&&el("assessment").querySelector("svg")?.getAttribute("aria-label").includes("2 of 4"),"Enter");
+  }else await click("2/4");
+  await select(name);await send();
+  await wait(()=>doc().body.innerText.includes("Two quarters"),"restored action");
+  await click("1/4");await send();await click("3/4");await send();
+  await send("6");await send("2");await send("4");
+  await select(name);await wait(()=>button("Next lesson"),"persist completion");
+  await go("/teacher.html");await click("Inspect "+name);
+  const row=[...el("queue").querySelectorAll("article")].find(x=>x.innerText.includes(name));
+  row.querySelector("select").selectedIndex=1;
+  [...row.querySelectorAll("button")].find(x=>x.innerText==="acknowledge").click();
+  await wait(()=>el("queue").innerText.includes(name+" · Repeated")&&el("queue").innerText.includes("acknowledged")&&el("status").innerText.includes("Recorded"),"acknowledge");
+  el("detail").querySelector("article select").selectedIndex=1;
+  await click("assign");await wait(()=>el("detail").innerText.includes("practice assigned"),"assignment");
+  await go("/teacher.html");await click("Inspect "+name);check();
+  if(!el("detail").innerText.includes("practice assigned"))throw Error("assignment persistence");
+ }
+ for(const [id,values] of [["d4-p2",null],["d9-p2",null],["d14-p2",[9,4]],["d5-p3",[4]],["d6-p4",[]]]){
+  document.title=id;
+  localStorage.removeItem("astra-future-session-v1");
+  await select("Oliver");el("schedule").value=id;await click("Open lesson");
+  await click("Show diagram");
+  if(!values){
+   [...el("assessment").querySelectorAll("select")].forEach((x,i)=>{x.focus();x.selectedIndex=i+1;x.dispatchEvent(new Event("change"))});
+  }else if(values.length){
+   [...el("assessment").querySelectorAll("input")].forEach((x,i)=>{x.value=values[i];x.dispatchEvent(new Event("input"))});
+  }else{
+   for(const year of ["1066","1066","1215","1348"])await click(year+" ↑ Earlier");
+  }
+  await send();
+  await wait(()=>el("assessment").querySelector("[aria-pressed]"),"choice");
+  for(let i=0;i<2;i++){
+   el("assessment").querySelector("[aria-pressed]").click();await send();
+  }
+  await wait(()=>button("Next lesson"),"completed");
+ }
+ document.title="PASS four journeys and five subject activities";
+}catch(e){document.title="FAIL "+step+" "+e.message+" "+doc().body.innerText.slice(-550)}
+</script>

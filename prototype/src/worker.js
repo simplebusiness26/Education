@@ -1,4 +1,4 @@
-import {FutureSession} from "./future-session.js";
+import {ReviewedSession} from "./interventions.js";
 import {practice} from "./continuity.js";
 import {DATA} from "./curriculum.js";
 import {DemoOrchestration,LIMIT} from "./orchestration-adapter.js";
@@ -19,8 +19,20 @@ export class PupilState {
   if(path.startsWith("/api/future/")){
    const session=req.headers.get("X-Demo-Session"),profile=getProfile(req.headers.get("X-Demo-Profile"));
    if(!profile||!/^[a-f0-9]{32}$/.test(session||""))return bad("Select a synthetic pupil.",403);
+   const future=new ReviewedSession(this.ctx.storage,this.env,session,profile);
+   if(path==="/api/future/teacher"){
+    if(u.search||req.headers.get("X-Demo-View")!=="teacher-v1"||req.headers.get("Origin")&&req.headers.get("Origin")!==u.origin)return bad("Scoped demo only",403);
+    const b=await future.load();
+    if(method==="POST"){
+     if(req.headers.get("Origin")!==u.origin||!/^application\/json(?:;|$)/i.test(req.headers.get("Content-Type")||""))return bad("Same-origin JSON required",403);
+     const raw=await req.text();
+     if(raw.length>512)return bad("Invalid control",413);
+     try{await future.control(b,JSON.parse(raw))}catch{return bad("No change. Refresh and check the selected action.",409)}
+    }else if(method!=="GET")return bad("Unknown method",405);
+    return json({...future.report(b),enabled:futureEnabled(this.env)});
+   }
    if(!futureEnabled(this.env))return bad("Future teaching is currently unavailable. Classic remains available.",503);
-   const future=new FutureSession(this.ctx.storage,this.env,session,profile);
+   let requested;
    if(!future.live())return bad("Live Future teaching is not enabled.",503);
    try{
     const b=await future.load();
@@ -28,10 +40,10 @@ export class PupilState {
     if(method!=="POST"||!(req.headers.get("content-type")||"").includes("application/json"))return bad("JSON required",415);
     const raw=await req.text();if(raw.length>4096)return bad("Request too large",413);
     const body=JSON.parse(raw);if(!body||typeof body!=="object"||Array.isArray(body))return bad("Invalid request");
-    if(path==="/api/future/start")return json(await future.start(b,body.lessonId,"lesson"));
+    if(path==="/api/future/start"){requested=body.lessonId;return json(await future.start(b,requested,"lesson"));}
     if(["/api/future/workspace","/api/future/answer","/api/future/help","/api/future/human-help","/api/future/resume"].includes(path))return json(await future.action(b,path.slice("/api/future/".length),body));
     return bad("Not found",404);
-   }catch(e){return bad(e.code==="QUOTA_EXHAUSTED"?"Teaching budget exhausted. Your existing work is safe.":e.code==="GENERATIVE_TEACHING_UNAVAILABLE"?"No verified AI teaching turn available. No lesson progress was changed.":e.code==="WELFARE_REVIEW_REQUIRED"?"Demonstration paused for welfare review. No live staff connected.":e.code==="COMPLETE_CURRENT_LESSON"?"Complete the current lesson before opening another.":"Unable to continue. Reopen the lesson or check your answer.",409);}
+   }catch(e){await future.failed(e,requested);return bad(e.code==="QUOTA_EXHAUSTED"?"Teaching budget exhausted. Your existing work is safe.":e.code==="GENERATIVE_TEACHING_UNAVAILABLE"?"No verified AI teaching turn available. No lesson progress was changed.":e.code==="WELFARE_REVIEW_REQUIRED"?"Demonstration paused for welfare review. No live staff connected.":e.code==="COMPLETE_CURRENT_LESSON"?"Complete the current lesson before opening another.":"Unable to continue. Reopen the lesson or check your answer.",409);}
   }
   if(path.startsWith("/api/tutor/")){
    try{

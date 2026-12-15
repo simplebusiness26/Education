@@ -4,7 +4,7 @@ const subjects=[...new Set(Object.values(DATA.topics).map(t=>t.subject))];
 const norm=s=>s.toLowerCase().replace(/\bmaths?\b/g,"mathematics").replace(/[’]/g,"'");
 export function memory(b){
  return b.learning??={version:1,defaults:validatePreferences(b.preferences),subjects:{},topics:{},
-  temporary:{},attempts:[],missteps:{},reviews:[],history:[],assignments:[],excluded:[],ignored:[]};
+  temporary:{},attempts:[],reviews:[],history:[],assignments:[],excluded:[],ignored:[]};
 }
 export function preferences(b,t){
  const m=memory(b);
@@ -12,14 +12,20 @@ export function preferences(b,t){
 }
 // Interpret only bounded settings. Never persist the request itself.
 export function change(b,t,message,profile){
- const m=memory(b),s=norm(message.trim());
+ const m=memory(b);
+ // A negated alternative should not get saved as a second preference.
+ let s=norm(message.trim());
+ const correction=s.match(/(?:instead of|rather than) (.+)$/);
+ if(correction)s=s.slice(0,correction.index)+"instead";
+ if(/^(?:no|actually)[, ]/.test(s))s="instead "+s;
  if(/\b(?:don't|do not|never|hate|dislike|not)\b/.test(s)&&!s.includes("instead"))return null;
  const subject=subjects.find(x=>s.includes(norm(x)))||t.subject;
- const topic=Object.values(DATA.topics).find(x=>s.includes(norm(x.title)))||t;
+ const topic=/for fractions/.test(s)?DATA.topics["mathematics-1"]:Object.values(DATA.topics).find(x=>s.includes(norm(x.title)))||t;
  const scope=/every subject|all subjects|everywhere|in general|my default/.test(s)?"defaults":
   /this topic|only for this|for fractions|for equivalent fractions/.test(s)||s.includes(norm(topic.title))?"topics":"subjects";
  const key=scope==="topics"?topic.id:subject;
- if(/\b(forget|reset|start fresh|fresh start)\b/.test(s)){
+ if(/\b(forget|reset|start fresh|fresh start)\b/.test(s)&&
+    (/setting|preference|subject|default|topic|everything|fresh|fractions/.test(s)||subjects.some(x=>s.includes(norm(x))))){
   if(/all preferences|everything|all settings/.test(s)){
    m.defaults={...profile.preferences};m.subjects={};m.topics={};
   }else if(scope==="defaults")m.defaults={...profile.preferences};
@@ -30,7 +36,7 @@ export function change(b,t,message,profile){
  const patch={};
  const formats=[["pictures",/pictures?|diagrams?|visuals?|images?|number line|fraction bars?|circles?/],["spoken",/spoken|audio|read (it |this )?(aloud|to me)|speech|listening/],["text",/\btext\b|written|words only/],["interactive",/interactive|hands.on/],["worked",/worked example/]];
  const selected=formats.filter(([,re])=>re.test(s)).map(([x])=>x);
- if(selected.length){patch.format=selected[0];patch.methods=selected;}
+ if(selected.length){patch.format=selected[0];patch.methods=selected;patch.shape=null;}
  if(/short(er)? steps|small(er)? steps|slow(er)?|one step|less text/.test(s))patch.pace="short";
  else if(/harder|challenge|faster/.test(s))patch.pace="challenge";
  else if(/normal pace|usual speed/.test(s))patch.pace="standard";

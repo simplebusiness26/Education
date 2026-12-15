@@ -31,7 +31,7 @@ export class FutureSession extends DemoOrchestration{
   const t=topics[result.session.objectiveId],m=memory(b),task=v.stage==="guided"?activity(b):null;
   const plan=preferences(b,topics[m.task?.id]||t);
   Object.assign(v,{plan,settings:{general:m.defaults,subject:m.subjects[t.subject],topic:m.topics[t.id]},cue:m.cue,
-   suggestion:recommendation(b,t),workspace:task,prior:m.prior,source:b.core.active.generatedSource,
+   explaining:m.explaining&&m.task?.id===t.id,suggestion:recommendation(b,t),workspace:task,prior:m.prior,source:b.core.active.generatedSource,
    dueAt:b.core.evidence[t.id]?.retention?.dueAt});
   if(task)Object.assign(v,{question:null,index:null,options:[],interaction:null,diagram:null});
   if(v.complete)v.feedback="Lesson complete. You showed "+t.title.toLowerCase()+" independently. "+t.fact;
@@ -67,10 +67,15 @@ export class FutureSession extends DemoOrchestration{
    return this.local(b);
   }
   if(path==="answer"){
+   exact(body,"sessionId revision index choice");
    if(m.task||body.index!==a.questionId||typeof body.choice!=="string")fail("INVALID_ANSWER");
    const q=a.generatedQuestion,independent=a.stage==="independent",delayed=independent&&prior(b,t.id,now)==="due";
+   if(q.interaction){
+    const [n,d]=body.choice.split("/");
+    if(!/^\d+\/\d+$/.test(body.choice)||Number(d)!==q.interaction.parts||Number(n)>Number(d))fail("INVALID_ANSWER");
+   }
    const correct=markAssessment(q,body.choice).correct;
-   m.cue=correct?null:errorCue(q,body.choice);
+   m.explaining=!correct;m.cue=correct?null:errorCue(q,body.choice);
    await super.action(b,path,body);
    recordAttempt(b,t,{correct,independent,assisted:!independent,difficulty:q.difficulty,delayed,
     source:a.generatedSource,kind:q.type,detail:m.cue},now);
@@ -81,16 +86,18 @@ export class FutureSession extends DemoOrchestration{
     m.task={id:t.id,bridge:"",wrong:0,round:n,check:false};
    }
   }else if(path==="help"){
+   exact(body,"sessionId revision message");
    const msg=body.message;
    if(typeof msg!=="string"||!msg.trim()||msg.length>300)fail("INVALID_COMMAND");
-   if(a.stage!=="paused"&&/^(?:please )?(?:i need a break|take a break|break|pause|can i have a break|i need a teacher|talk to a teacher|human help)[.!?]?$/i.test(msg.trim())){
-    if(/teacher|human/i.test(msg))this.notify(b,"help");
+   if(a.stage!=="paused"&&/^(?:please )?(?:(?:i need |take |can i (?:have|take) )?(?:a )?break|pause|(?:can i |could i |i want to )?(?:speak to|talk to|ask|see|i need) (?:a |my |the )?(?:teacher|human|adult)|human help)(?: please)?[.!?]?$/i.test(msg.trim())){
+    if(/teacher|human|adult/i.test(msg))this.notify(b,"help");
     await super.action(b,"human-help",body);
    }else{
     const note=change(b,t,msg,this.profile);
     // Local concern wins even if the same message also contains a diversion.
     const concern=/\b(?:unsafe at home|not safe|feel unsafe|someone (?:is hurting|hurt|hit) me|scared to go home|being hurt|abuse|suicid\w*|hurt myself|kill myself)\b/i.test(msg);
-    if(concern)body={...body,message:"I am being hurt"};
+    // Normalise only for local classification. No disclosure text goes to inference.
+    if(concern)body={...body,message:"being hurt"};
     const r=await super.action(b,path,body);
     if(!checked(r)){
      b.learning=prev;
@@ -99,15 +106,19 @@ export class FutureSession extends DemoOrchestration{
       const threshold=Number(this.env.FUTURE_REDIRECT_LIMIT);
       if(++prev.redirects>=(Number.isInteger(threshold)&&threshold>=2&&threshold<=8?threshold:3))
        this.notify(b,"focus",prev.redirects);
-     }else if(r.feedback.startsWith("I cannot"))this.notify(b,"uncertain");
+     }else if(r.feedback.startsWith("I cannot")){
+      const interrupted=r.execution?.calls?.some(x=>/error|fail|unavailable|quota/i.test(x.result));
+      this.notify(b,interrupted?"service":"uncertain");
+     }
     }else{
-     m.cue=note;m.redirects=0;
-     if(m.task?.check)m.task.check=false;
+     m.explaining=true;m.cue=note;m.redirects=0;
+     if(m.task?.check){m.task.check=false;m.task.round++}
      if(!m.task&&/picture|diagram|visual|interactive|confused|understand/i.test(msg))
       m.task={id:t.id,bridge:"",wrong:0,round:0,check:false};
     }
    }
   }else{
+   exact(body,path==="resume"?"sessionId revision confirm":"sessionId revision");
    if(path==="human-help")this.notify(b,"help");
    if(path==="resume"&&m.teacherPause)fail("LESSON_PAUSED");
    await super.action(b,path,body);
