@@ -42,8 +42,8 @@ export class FutureSession extends DemoOrchestration{
   if(v.pendingContinuation)v.workspace=null;
   if(task||v.pendingContinuation)Object.assign(v,{question:null,index:null,options:[],interaction:null});
   if(v.pendingContinuation||v.stage==="independent"||task?.check||!checked(v))v.diagram=null;
-  if(active.localReply&&!v.pendingContinuation&&v.stage==="guided"){
-   v.feedback=active.localReply==="Your turn"?"":active.localReply;v.feedbackSource="local";v.diagram=null;
+  if(active.localReply!==undefined&&!v.pendingContinuation&&v.stage==="guided"){
+   v.feedback=active.localReply;v.feedbackSource="local";v.diagram=null;
    v.cue=m.cue;v.outcome={kind:"local",code:"activity"};
   }
   if(v.complete)v.feedback="Lesson complete. You showed "+t.title.toLowerCase()+" independently. "+t.fact;
@@ -86,7 +86,7 @@ export class FutureSession extends DemoOrchestration{
    exact(body,"sessionId revision action");
    if(!m.task||a.stage!=="guided")fail("INVALID_ACTIVITY");
    const issue=markWorkspace(b,body.action,now);
-   a.localReply="Your turn";
+   a.localReply="";
    if(issue)this.notify(b,issue,m.task.wrong,m.cue);
    m.redirects=0;
    return this.local(b);

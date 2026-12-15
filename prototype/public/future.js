@@ -170,7 +170,11 @@ function liveDiagram(root,kind,v){
 function workspace(s,root){
  const a=s.workspace,key=[session,profile.id,s.id,a.id,a.check].join("/");
  let d=JSON.parse(sessionStorage.getItem(key)||"{}");
- const save=()=>sessionStorage.setItem(key,JSON.stringify(d));
+ const save=()=>{
+  const safe={...d};
+  if(safe.value&&!/^[0-9.,+% /−-]{1,20}$/.test(safe.value))delete safe.value;
+  sessionStorage.setItem(key,JSON.stringify(safe));
+ };
  const title=node("h3",a.check?"Recall · on your own":a.title||"Try this");
  title.tabIndex=-1;
  const preview=node("div"),controls=node("div"),hint=node("p",a.hint);
@@ -351,7 +355,7 @@ function render(s){
  lastTurn=identity;
  const turn=node("div",null,"activity");turn.append(node("strong","Tutor"));
  if(s.cue)turn.append(node("p",s.cue,"cue"));
- if(s.opening){
+ if(s.opening&&s.outcome?.kind!=="service"&&s.outcome?.kind!=="policy"){
   turn.append(node("h3","Hello "+profile.name+"! Today we’ll explore "+s.title+"."));
   turn.append(node("p",s.workspace?.kind==="pizza-sharing"?"Equal parts help us share fairly.":s.fact));
  }
@@ -368,6 +372,7 @@ function render(s){
  }
  if(s.pendingContinuation){
   status("Answer saved");
+  if(s.outcome?.kind==="service"&&!s.outcome.retryable)return;
   const b=node("button","Continue from saved answer");
   b.onclick=()=>run(()=>advance(s));el("assessment").append(b);return;
  }
