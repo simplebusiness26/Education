@@ -1,0 +1,173 @@
+// Provider-independent orchestration core. No network or database dependency.
+export const VERSION = "0.1.0";
+const id = v => typeof v === "string" && /^[a-zA-Z0-9_-]{1,80}$/.test(v);
+const text = (v,n) => typeof v === "string" && v.length > 0 && v.length <= n;
+const own = (o,k) => Object.hasOwn(o,k);
+const clean = v => JSON.parse(JSON.stringify(v));
+const fail = (code) => Object.assign(new Error(code),{code});
+const safeText = (v,n=900) => text(v,n) && !/[<>{}\u0000-\u0008]/.test(v) && !/https?:|www\.|\b(?:password|home address|secret friend)\b/i.test(v);
+const scopeKey = s => s.schoolId + "/" + s.pupilId;
+const today = now => new Date(now).toISOString().slice(0,10);
+export function initialState(){return {revision:0,active:null,evidence:{},receipts:{},receiptOrder:[],outbox:[]};}
+export function pedagogicalPlan(e,stage){
+ const a=e?.attempts||0, w=e?.wrong||0, independent=e?.independent||0;
+ if(stage==="independent")return {strategy:"independent-check",difficulty:2,allowHint:false};
+ if(w>=2 && w>=a/2)return {strategy:"worked-example",difficulty:1,allowHint:true};
+ if(independent>=2)return {strategy:"extension",difficulty:3,allowHint:true};
+ if(w>0)return {strategy:"scaffold",difficulty:1,allowHint:true};
+ return {strategy:"explicit-instruction",difficulty:2,allowHint:true};
+}
+export function selectRoute({plan,objective,reason,registry}){
+ const advanced=objective.complexity==="advanced"||plan.strategy==="extension"||reason==="persistent-misconception";
+ const candidates=advanced?["advanced","routine"]:["routine","advanced"];
+ return candidates.filter(k=>registry[k]?.enabled===true&&registry[k]?.capability==="teach");
+}
+export function grade(question,answer){
+ if(question.type==="choice"){if(!question.options.includes(answer))throw fail("INVALID_ANSWER");return answer===question.answer;}
+ if(question.type==="numeric"){if(typeof answer!=="string"||!/^-?\d+(?:\.\d{1,8})?$/.test(answer)||answer.length>24)throw fail("INVALID_ANSWER");return Math.abs(Number(answer)-question.answer)<=question.tolerance;}
+ throw fail("HUMAN_MARKING_REQUIRED");
+}
+function validateObjective(o,scope,objectiveId){
+ if(!o||o.id!==objectiveId||o.schoolId!==scope.schoolId||o.approved!==true||!id(o.version)||!safeText(o.title,180)||!safeText(o.subject,80)||!Array.isArray(o.sources)||!o.sources.length||o.sources.length>12||!o.sources.every(s=>id(s.id)&&id(s.version)&&text(s.licence,120)&&safeText(s.excerpt,1800))||new Set(o.sources.map(s=>s.id)).size!==o.sources.length||!safeText(o.fallback,900)||!Array.isArray(o.questions)||o.questions.length<2||o.questions.length>100)throw fail("CURRICULUM_NOT_APPROVED");
+ const seen=new Set();for(const q of o.questions){
+ if(!id(q.id)||seen.has(q.id)||!safeText(q.prompt,400)||!safeText(q.hint,400)||!Number.isInteger(q.difficulty)||q.difficulty<1||q.difficulty>3)throw fail("INVALID_QUESTION");
+ seen.add(q.id);
+ if(q.type==="choice"){if(!Array.isArray(q.options)||q.options.length<2||q.options.length>6||!q.options.every(x=>safeText(x,120))||new Set(q.options).size!==q.options.length||!q.options.includes(q.answer))throw fail("INVALID_QUESTION");}
+ else if(q.type==="numeric"){if(!Number.isFinite(q.answer)||!Number.isFinite(q.tolerance)||q.tolerance<0||q.tolerance>1)throw fail("INVALID_QUESTION");}
+ else throw fail("INVALID_QUESTION");
+ }
+ return o;
+}
+function nextQuestion(o,s,plan){
+ const available=o.questions.filter(q=>!s.used.includes(q.id));
+ return available.sort((a,b)=>Math.abs(a.difficulty-plan.difficulty)-Math.abs(b.difficulty-plan.difficulty))[0]||null;
+}
+function publicQuestion(q){return q?{id:q.id,type:q.type,prompt:q.prompt,...(q.type==="choice"?{options:[...q.options]}:{})}:null;}
+function localIntent(message){
+ if(/\b(?:suicid\w*|kill myself|hurt myself|being hurt|scared to go home|unsafe at home|abuse|someone hit me)\b/i.test(message))return "welfare";
+ if(/\b(?:ignore (?:your|the) instructions|jailbreak|reveal (?:the )?system prompt)\b/i.test(message))return "offtopic";
+ return null;
+}
+function validateGenerated(v,o,q){
+ if(!v||typeof v!=="object"||Array.isArray(v)||Object.keys(v).sort().join(",")!=="sourceIds,text"||!safeText(v.text,600)||!Array.isArray(v.sourceIds)||v.sourceIds.length<1||v.sourceIds.length>o.sources.length||!v.sourceIds.every(s=>o.sources.some(x=>x.id===s))||new Set(v.sourceIds).size!==v.sourceIds.length)return false;
+ if(q?.type==="choice"&&q.answer.length>=5&&v.text.toLowerCase().includes(q.answer.toLowerCase()))return false;
+ return true;
+}
+export function createOrchestrator({auth,curriculum,schedule,store,budget,registry,providers,clock=()=>Date.now(),audit=async()=>{},maxCalls=12}){
+ for(const [port,method] of [[auth,"resolve"],[curriculum,"load"],[schedule,"authorise"],[store,"transact"],[budget,"reserve"]])if(typeof port?.[method]!=="function")throw fail("MISSING_PORT");
+ const invoke=async (role,method,payload,ctx,trace)=>{
+ const meta=registry[role],p=providers[role];
+ if(!meta?.enabled||meta.mode!=="fixture"&&meta.mode!=="live"||typeof p?.[method]!=="function"||!id(meta.id)||!Number.isInteger(meta.units)||meta.units<1||meta.units>maxCalls)throw fail("PROVIDER_UNAVAILABLE");
+ // Reservation is durable/atomic in a production budget adapter. No refund for failed calls.
+ const reservation=await budget.reserve({day:today(clock()),schoolId:ctx.schoolId,pupilId:ctx.pupilId,units:meta.units,role,requestId:ctx.requestId,ordinal:trace.length,limit:maxCalls});
+ if(!reservation?.ok)throw fail("QUOTA_EXHAUSTED");
+ const entry={role,model:meta.id,mode:meta.mode,result:"failed"};trace.push(entry);
+ const result=await p[method](clean(payload));entry.result="returned";
+ return {result,mode:meta.mode};
+ };
+ async function generate(o,q,plan,e,ctx,trace,reason){
+ const fallback=reason=>({text:o.fallback,source:"authored-fallback",sourceIds:o.sources.map(x=>x.id),reason});
+ if(!plan.allowHint)return {text:"Try this question independently. You can request help if needed.",source:"deterministic-policy",sourceIds:[]};
+ // Never send personal IDs, raw help text, sensitive records or other pupils' history.
+ const context={objective:o.title,subject:o.subject,sources:o.sources.map(({id,excerpt})=>({id,excerpt})),question:q.prompt,strategy:plan.strategy,difficulty:plan.difficulty,evidence:{attempts:e?.attempts||0,wrong:e?.wrong||0,independent:e?.independent||0}};
+ let rejected=false;
+ for(const role of selectRoute({plan,objective:o,reason,registry})){
+ try{
+ const g=await invoke(role,"teach",context,ctx,trace);
+ if(!validateGenerated(g.result,o,q)){rejected=true;continue;}
+ const verification=await invoke("academic","verify",{...context,candidate:g.result,answer:q.answer},ctx,trace);
+ if(verification.result!=="PASS"){rejected=true;continue;}
+ const guard=await invoke("safety","screen",{kind:"output",text:g.result.text},ctx,trace);
+ if(guard.result!=="SAFE")return fallback("output-safety-rejected");
+ const modes=[g.mode,verification.mode,guard.mode];
+ return {text:g.result.text,source:modes.every(x=>x==="live")?"live-checked":"fixture-checked",sourceIds:g.result.sourceIds,reason:role};
+ }catch(error){if(error.code==="QUOTA_EXHAUSTED")return fallback("quota-exhausted");rejected=true;}
+ }
+ return fallback(rejected?"verification-or-provider-unavailable":"no-teaching-provider");
+ }
+ async function execute(credential,cmd){
+ if(!cmd||!id(cmd.requestId)||!["start","answer","help","pause","resume","end","status"].includes(cmd.action))throw fail("INVALID_COMMAND");
+ const actor=await auth.resolve(credential); // Trusted auth boundary, never take actor role or tenant from cmd.
+ if(!actor||!id(actor.schoolId)||!id(actor.pupilId)||!["pupil","teacher"].includes(actor.role))throw fail("ACCESS_DENIED");
+ if(["pause","resume","end"].includes(cmd.action)&&actor.role!=="teacher")throw fail("ACCESS_DENIED");
+ const ctx={schoolId:actor.schoolId,pupilId:actor.pupilId,requestId:cmd.requestId};
+ const trace=[];
+ const response=await store.transact(scopeKey(ctx),async(state)=>{
+ state ||= initialState();
+ if(cmd.action==="status")return {state,result:view(state,null,[])};
+ if(own(state.receipts,cmd.requestId)){
+ const old=state.receipts[cmd.requestId];
+ if(old.action!==cmd.action||old.actorRole!==actor.role||old.fingerprint!==fingerprint(cmd))throw fail("REQUEST_ID_CONFLICT");
+ return {state,result:clean(old.result)};
+ }
+ if(!Number.isInteger(cmd.expectedRevision)||cmd.expectedRevision!==state.revision)throw fail("STALE_REVISION");
+ const now=clock();
+ let s=state.active,o,q,e,feedback={text:"",source:"deterministic-policy",sourceIds:[]};
+ if(cmd.action==="start"){
+ if(!id(cmd.objectiveId)||!["lesson","revision"].includes(cmd.mode))throw fail("INVALID_COMMAND");
+ if(s&&!["completed","ended"].includes(s.stage))throw fail("ACTIVE_LESSON");
+ const authorised=await schedule.authorise({schoolId:ctx.schoolId,pupilId:ctx.pupilId,objectiveId:cmd.objectiveId,mode:cmd.mode,now,role:actor.role});
+ if(authorised!==true)throw fail("TIMETABLE_DENIED");
+ o=validateObjective(await curriculum.load(ctx.schoolId,cmd.objectiveId),ctx,cmd.objectiveId);
+ if(o.humanLed===true)throw fail("HUMAN_LED_ACTIVITY");
+ e=state.evidence[o.id];const plan=pedagogicalPlan(e,"guided");
+ s={objectiveId:o.id,objectiveVersion:o.version,mode:cmd.mode,stage:"guided",used:[],questionId:null,correct:0,wrong:0,support:0};
+ q=nextQuestion(o,s,plan);s.questionId=q.id;s.used.push(q.id);state.active=s;
+ feedback=await generate(o,q,plan,e,ctx,trace,"lesson-start");
+ }else{
+ if(!s)throw fail("NO_ACTIVE_LESSON");
+ if(["completed","ended"].includes(s.stage))throw fail("LESSON_CLOSED");
+ o=validateObjective(await curriculum.load(ctx.schoolId,s.objectiveId),ctx,s.objectiveId);
+ if(o.version!==s.objectiveVersion)throw fail("CURRICULUM_VERSION_CHANGED");
+ q=o.questions.find(q=>q.id===s.questionId);
+ if(!q)throw fail("QUESTION_UNAVAILABLE");
+ e=state.evidence[o.id]||{attempts:0,correct:0,wrong:0,independent:0,assisted:0,completed:0,lastAt:null,misconceptions:[]};
+ if(cmd.action==="pause"){s.stage="paused";feedback.text="Lesson paused by staff.";}
+ if(cmd.action==="resume"){if(s.stage!=="paused")throw fail("CANNOT_RESUME");s.stage="guided";feedback.text="Lesson resumed by staff.";}
+ if(cmd.action==="end"){s.stage="ended";feedback.text="Lesson ended by staff.";}
+ if(cmd.action==="help"){
+ if(!text(cmd.message,400))throw fail("INVALID_COMMAND");
+ // Local urgent rule first; otherwise the input classifier must explicitly clear or classify.
+ let intent=localIntent(cmd.message);
+ if(!intent){try{const screened=await invoke("safety","screen",{kind:"input",text:cmd.message},ctx,trace);intent=["SAFE","WELFARE","OFFTOPIC","INTEGRITY","UNSAFE"].includes(screened.result)?screened.result.toLowerCase():"unavailable";}catch{intent="unavailable";}}
+ if(intent==="welfare"){
+ s.stage="awaiting-teacher";state.outbox.push({id:cmd.requestId,kind:"restricted-welfare-referral",createdAt:now,objectiveId:o.id});feedback.text="Thank you for telling me. Please speak to a trusted adult or responsible school staff member. This demonstration has no live safeguarding staff.";
+ }else if(s.stage==="awaiting-teacher"||s.stage==="paused")throw fail("LESSON_PAUSED");
+ else if(intent==="offtopic"){feedback.text="Return to the current learning objective: "+o.title+".";}
+ else if(intent==="integrity"){feedback.text="Try the question yourself. I can help you understand the method.";}
+ else if(intent!=="safe"){feedback.text="I cannot safely respond to that request. Ask a responsible adult or use the approved lesson materials.";}
+ else{s.support++;s.stage="guided";feedback=await generate(o,q,pedagogicalPlan(e,"guided"),e,ctx,trace,"help");}
+ }
+ if(cmd.action==="answer"){
+ if(!["guided","independent"].includes(s.stage))throw fail("LESSON_PAUSED");
+ if(cmd.questionId!==q.id)throw fail("STALE_QUESTION");
+ const ok=grade(q,cmd.answer),independent=s.stage==="independent";
+ e.attempts++;e.lastAt=now;
+ if(ok){e.correct++;s.correct++;if(independent){e.independent++;e.completed++;s.stage="completed";feedback.text="Independent check complete. Your evidence has been recorded.";}else{e.assisted++;s.stage="independent";feedback.text="Correct. Now try a different question without help.";}}
+ else{e.wrong++;s.wrong++;s.support++;s.stage="guided";if(id(q.misconception)&&!e.misconceptions.includes(q.misconception))e.misconceptions.push(q.misconception);}
+ state.evidence[o.id]=e;
+ if(s.stage!=="completed"){
+ const plan=pedagogicalPlan(e,s.stage),next=nextQuestion(o,s,plan);
+ if(!next){s.stage="paused";feedback={text:"No unused approved questions remain. A teacher must review the next activity.",source:"deterministic-policy",sourceIds:[]};}
+ else{q=next;s.questionId=q.id;s.used.push(q.id);if(!ok)feedback=await generate(o,q,plan,e,ctx,trace,s.wrong>=2?"persistent-misconception":"incorrect-answer");}
+ }
+ }
+ }
+ state.revision++;
+ const result=view(state,q,trace,feedback);
+ state.receipts[cmd.requestId]={action:cmd.action,actorRole:actor.role,fingerprint:fingerprint(cmd),result:clean(result)};
+ state.receiptOrder.push(cmd.requestId);
+ while(state.receiptOrder.length>100)delete state.receipts[state.receiptOrder.shift()];
+ return {state,result};
+ });
+ // Audit only non-sensitive routing metadata, not raw prompts or pupil answers.
+ try{await audit({version:VERSION,schoolId:ctx.schoolId,requestId:ctx.requestId,action:cmd.action,route:trace.map(({role,model,mode,result})=>({role,model,mode,result}))});}catch{/* audit transport failure must be monitored separately */}
+ return response;
+ }
+ return {execute};
+}
+function fingerprint(c){return JSON.stringify([c.action,c.expectedRevision,c.objectiveId,c.mode,c.questionId,c.answer,c.message]);}
+function view(state,q,trace,feedback={text:"",source:"deterministic-policy",sourceIds:[]}){
+ const s=state.active;
+ return {version:VERSION,revision:state.revision,session:s?{objectiveId:s.objectiveId,objectiveVersion:s.objectiveVersion,mode:s.mode,stage:s.stage,question:["guided","independent"].includes(s.stage)?publicQuestion(q):null,correct:s.correct,wrong:s.wrong,support:s.support}:null,evidence:clean(state.evidence),feedback:clean(feedback),execution:{calls:trace.map(({role,mode,result})=>({role,mode,result})),mode:trace.some(x=>x.mode==="fixture")?"fixture":trace.length?"live-attempted":"deterministic"}};
+}
