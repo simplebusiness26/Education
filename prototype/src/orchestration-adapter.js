@@ -101,8 +101,9 @@ export class DemoOrchestration{
  async start(bundle,id,mode){
   const l=locate(DATA,id);if(!l||!["lesson","revision"].includes(mode))throw err("INVALID_LESSON");
   if(bundle.core.active?.stage==="awaiting-teacher"&&bundle.activeKey!==(mode==="revision"?"revision:":"")+id)throw err("WELFARE_REVIEW_REQUIRED");
-  if(l.human)return {human:true,lesson:l,activity:DATA.topics[l.topicId].fact};
   const k=(mode==="revision"?"revision:":"")+id;
+  if(this.generative&&bundle.activeKey&&bundle.activeKey!==k&&bundle.core.active&&bundle.core.active.stage!=="completed")throw err("COMPLETE_CURRENT_LESSON");
+  if(l.human)return {human:true,lesson:l,activity:DATA.topics[l.topicId].fact};
   if(bundle.activeKey===k)return this.view(bundle,await this.run(bundle,"status"));
   if(bundle.activeKey&&bundle.core.active){bundle.archived[bundle.activeKey]={active:bundle.core.active,feedback:bundle.core.lastFeedback};}
   bundle.activeKey=k;bundle.core.active=null;bundle.core.lastFeedback=undefined;

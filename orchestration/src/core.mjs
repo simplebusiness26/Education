@@ -195,7 +195,7 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
  let intent=localIntent(cmd.message);
  if(!intent&&typeof inputPolicy==="function"){const label=await inputPolicy(cmd.message);intent=["safe","welfare","offtopic","integrity","unsafe","unavailable"].includes(label)?label:generative?null:"unavailable";}
  if(generative&&intent==="safe")intent=null;
- if(generative&&(!safeText(cmd.message,300)||/[@]|\b\d{7,}\b/.test(cmd.message)))intent="unsafe";
+ if(generative&&intent!=="welfare"&&(!safeText(cmd.message,300)||/[@]|\b\d{7,}\b/.test(cmd.message)))intent="unsafe";
  if(!intent){try{const screened=await invoke("safety","screen",{kind:"input",text:cmd.message},ctx,trace);intent=["SAFE","WELFARE","OFFTOPIC","INTEGRITY","UNSAFE"].includes(screened.result)?screened.result.toLowerCase():"unavailable";}catch{intent="unavailable";}}
  if(intent==="welfare"){
  if(s.stage!=="awaiting-teacher")state.outbox.push({id:cmd.requestId,kind:"restricted-welfare-referral",createdAt:now,objectiveId:o.id});s.stage="awaiting-teacher";feedback.text="Thank you for telling me. Please speak to a trusted adult or responsible school staff member. This demonstration has no live safeguarding staff.";
@@ -212,7 +212,7 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
  e.attempts++;e.lastAt=now;
  if(ok){e.correct++;s.correct++;if(independent){e.independent++;e.completed++;s.stage="completed";feedback.text="Independent check complete. Your evidence has been recorded.";}else{e.assisted++;s.stage="independent";feedback.text="Correct. Now try a different question without help.";}}
  else{e.wrong++;s.wrong++;s.support++;s.stage="guided";if(id(q.misconception)&&!e.misconceptions.includes(q.misconception))e.misconceptions.push(q.misconception);}
- if(retention)e.retention=retention(e.retention,{id:cmd.requestId,itemId:o.version+"-"+q.id,at:now,correct:ok,independent});
+ if(retention){const itemId=generative?o.version+"-"+await digest(q.prompt.toLowerCase().replace(/\s+/g," ").trim()):o.version+"-"+q.id;e.retention=retention(e.retention,{id:cmd.requestId,itemId,at:now,correct:ok,independent});}
  state.evidence[o.id]=e;
  if(s.stage!=="completed"){
  const basePlan=pedagogicalPlan(e,s.stage),plan=typeof guidePlan==="function"?guidePlan(basePlan,{objective:o,evidence:e,stage:s.stage}):basePlan,next=nextQuestion(o,s,plan);

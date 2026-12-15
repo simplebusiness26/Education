@@ -22,7 +22,7 @@ function draw(d){
 function show(s,append=true){
  lesson=s;el("assessment").replaceChildren();el("helpForm").hidden=true;el("nextLesson").hidden=true;el("pauseLesson").hidden=true;
  if(!s)return;
- if(s.human){el("conversation").append(node("p","This is a supervised, human-led activity."));return;}
+ if(s.human){el("conversation").append(node("p","This is a supervised, human-led activity. It is not marked complete by AI."));el("nextLesson").hidden=false;return;}
  if(append){const turn=node("div",null,"activity");turn.append(node("strong","Tutor"),node("p",s.feedback||""));const d=draw(s.diagram);if(d)turn.append(d);if(s.feedbackSource==="live-checked")turn.append(node("small","Verified live AI response"));el("conversation").append(turn);}
  if(s.complete){el("nextLesson").hidden=false;status("Lesson complete · independent evidence saved.");return;}
  if(s.welfarePause||s.stage==="paused"||s.stage==="awaiting-help"){status("Teaching paused. No live school staff are connected.");return;}
@@ -39,7 +39,7 @@ async function init(){try{
  }catch(e){status("Unable to load Future: "+e.message)}}
  el("backToProfiles").onclick=()=>{profile=null;lesson=null;el("futureLesson").hidden=true;el("futureProfiles").hidden=false;el("conversation").replaceChildren();};
  el("openLesson").onclick=()=>run(open);
- el("nextLesson").onclick=()=>run(async()=>{const i=periods.findIndex(x=>x.id===lesson.lessonId);if(i<0||i+1>=periods.length){status("End of demonstration timetable.");return;}el("schedule").value=periods[i+1].id;await open();});
- el("helpForm").onsubmit=e=>{e.preventDefault();run(async()=>{const message=el("message").value;const next=await request("future/help",{sessionId:lesson.id,revision:lesson.revision,message});el("message").value="";el("conversation").append(node("p","You: "+message));show(next);});};
+ el("nextLesson").onclick=()=>run(async()=>{const i=periods.findIndex(x=>x.id===(lesson.lessonId||lesson.lesson?.id));if(i<0||i+1>=periods.length){status("End of demonstration timetable.");return;}el("schedule").value=periods[i+1].id;await open();});
+ el("helpForm").onsubmit=e=>{e.preventDefault();run(async()=>{const message=el("message").value;const next=await request("future/help",{sessionId:lesson.id,revision:lesson.revision,message});el("message").value="";el("conversation").append(node("p",next.welfarePause?"You: [Welfare concern not displayed]":"You: "+message));show(next);});};
  el("pauseLesson").onclick=()=>run(async()=>show(await request("future/human-help",{sessionId:lesson.id,revision:lesson.revision})));
  init();
