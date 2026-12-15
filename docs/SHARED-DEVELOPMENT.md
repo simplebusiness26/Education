@@ -48,3 +48,7 @@ Copy this structure for every new entry; append below existing entries.
 - Status: in progress; founder revised investor demonstration to four synthetic pupil profiles, individually differentiated starting evidence, preferences, accommodations and teacher-led conversational lessons. No real pupils or additional spend.
 - Scope: canonical main README/specification, API proposal and shared log only. Do not interrupt independent testing on development/national-engine or design work on development/frontend. Acknowledge independent-national-engine-01 and preserve all test evidence and the existing live release.
 - Next: coordinate backend contract and frontend design against the new requirements; implementation and deployment require reviewed integration. No claim that the new experience is already live.
+
+### 2026-12-15 — founder-personalised-tutor-02
+- Status: implementation authorised explicitly by founder. Branch development/personalised-tutor from independently tested national-engine 952a0dd97be4cc0e5603c18b82c72502b39ee480.
+- Implement four profiles, same curriculum, per-browser isolated synthetic records, adjustable modalities for ALL profiles, conversational teaching and verified assessment. Preserve existing legacy API, public URL, shared quota, and frontend collaborator branch. No licence acceptance or real pupils. Test before bridge release; report authored versus live inference separately.
