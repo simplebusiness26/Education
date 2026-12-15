@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "requestId": "jamie-pr5-20261215-a635a41f816f",
-  "status": "requested",
+  "status": "submitted",
   "sourceCommit": "a635a41f816f33bce7c6e74507d721e57eafe2be",
   "pullRequest": 5,
   "testEvidence": "docs/SHARED-DEVELOPMENT.md jamie-dot-pr5-review-01: Node 24.24.0 14/14 passed, 400 profile/period openings, 1,030 interactive assertions, invalid actions, welfare and evidence isolation. Whitespace passed. Chromium 133 mobile touch and keyboard 4/4 fractions journeys passed with disposable storage, no page exceptions.",
   "reviewEvidence": "Dot independent review jamie-dot-pr5-review-01 cleared head 3c79457d6e94e142d54a9a7a33f653c785fc00ec for integration. docs/SHARED-DEVELOPMENT.md jamie-dot-pr5-merge-01 confirms identical merged tree on development/national-engine. Guided and independent scoring separate. No dependency, provider, schema or credential changes.",
-  "bridgeCommit": null,
+  "bridgeCommit": "8f8daf9f7a639a51e9fed2cffae429ddd0c0b332",
   "verification": null
 }
