@@ -3,13 +3,12 @@ import assert from "node:assert/strict";
 import {DATA} from "../src/curriculum.js";
 import {variant} from "../src/engine.js";
 import {PupilState} from "../src/worker.js";
-const KEY="test-key-not-a-real-secret";
 function setup(){
  const store=new Map(),storage={get:async k=>structuredClone(store.get(k)),put:async(k,v)=>store.set(k,structuredClone(v))};
- const env={DEMO_ACCESS_KEY:KEY,ENABLE_LIVE_AI:"false"};
+ const env={ENABLE_LIVE_AI:"false"};
  let obj=new PupilState({storage},env);
- return {env,restart(){obj=new PupilState({storage},env)},async call(path,body,key=KEY){
- const r=await obj.fetch(new Request("https://demo.invalid"+path,{method:body===undefined?"GET":"POST",headers:{Authorization:"Bearer "+key,...(body===undefined?{}:{"Content-Type":"application/json"})},body:body===undefined?undefined:JSON.stringify(body)}));
+ return {env,restart(){obj=new PupilState({storage},env)},async call(path,body){
+ const r=await obj.fetch(new Request("https://demo.invalid"+path,{method:body===undefined?"GET":"POST",headers:{...(body===undefined?{}:{"Content-Type":"application/json"})},body:body===undefined?undefined:JSON.stringify(body)}));
  return {status:r.status,data:await r.json()};
  }};
 }
@@ -19,9 +18,9 @@ test("20 school days, 100 periods, 14 subjects, all objective links resolve",()=
  assert.equal(new Set(periods.map(l=>l.id)).size,100);
  assert.ok(periods.every(l=>DATA.topics[l.topicId]));
 });
-test("authenticated adaptive lesson, independent check, persistent record, revision",async()=>{
+test("public adaptive lesson, independent check, persistent record, revision",async()=>{
  const app=setup(),call=app.call.bind(app);
- assert.equal((await call("/api/config",undefined,"wrong")).status,401);
+ assert.equal((await call("/api/config")).status,200);
  let {data:s}=await call("/api/start",{lessonId:"d1-p1",mode:"lesson"});
  let q=variant(DATA.topics["mathematics-1"],s.index,s.lessonId);
  ({data:s}=await call("/api/answer",{sessionId:s.id,revision:s.revision,index:s.index,choice:q.options.find(x=>x!==q.correct)}));
