@@ -1,5 +1,8 @@
 # Astra Learn — one-to-one investor prototype
 
+## Orchestration v0.1.1 integration
+This branch now uses the shared engine in `../orchestration/src/` through `src/orchestration-adapter.js`. Public entry remains password-free. `PupilState` uses the existing public Durable Object identity and stores a separate versioned engine state; the legacy record is retained, its answer counters migrated and its quota preserved. Live inference requires ENABLE_LIVE_AI and DEMO_FREE_PLAN_VERIFIED; advanced routing also requires ENABLE_ADVANCED_AI. No model provider is enabled by default. Use the existing ClipMine direct bridge; no GitHub Actions or paid resources. 131 integration assertions and 47 engine assertions passed with mocked runtime/storage/providers. Live deployment and genuine inference are unverified. Single-question topics cannot yet award independent completion. The old instructions below describe historical builds.
+
 ## Public demonstration update
 Founder requested removal of the access key. The current release uses direct public entry, no login, a separate shared synthetic learning record (previous private state preserved), the existing shared daily AI cap and a cross-origin write check. Anyone with the URL can alter/reset the public record. No personal data or real children. Nine mock-runtime checks passed; live deployment is not verified. ClipMine direct-release trigger commit: e3907e58ceee6e2632bc0ca975fc9e01dfea334b. Older access-key setup instructions below are superseded for this public demo.
 
