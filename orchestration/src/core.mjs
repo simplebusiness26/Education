@@ -53,17 +53,18 @@ function validateGenerated(v,o,q){
  if(q?.type==="choice"&&q.answer.length>=5&&v.text.toLowerCase().includes(q.answer.toLowerCase()))return false;
  return true;
 }
-export function createOrchestrator({auth,curriculum,schedule,store,budget,registry,providers,clock=()=>Date.now(),audit=async()=>{},digest,maxCalls=12,timeoutMs=10000}){
+export function createOrchestrator({auth,curriculum,schedule,store,budget,registry,providers,clock=()=>Date.now(),audit=async()=>{},digest,maxCalls=12,timeoutMs=10000,allowLive=false,admission}){
  if(typeof digest!=="function"||!Number.isInteger(maxCalls)||maxCalls<1||maxCalls>10000||!Number.isInteger(timeoutMs)||timeoutMs<1||timeoutMs>30000)throw fail("INVALID_CONFIGURATION");
  for(const [port,method] of [[auth,"resolve"],[curriculum,"load"],[schedule,"authorise"],[store,"transact"],[budget,"reserve"]])if(typeof port?.[method]!=="function")throw fail("MISSING_PORT");
  const invoke=async (role,method,payload,ctx,trace)=>{
  const meta=registry[role],p=providers[role];
+ if(meta?.mode==="live"&&allowLive!==true)throw fail("LIVE_DISABLED");
  if(!meta?.enabled||meta.mode!=="fixture"&&meta.mode!=="live"||typeof p?.[method]!=="function"||!id(meta.id)||!Number.isInteger(meta.units)||meta.units<1||meta.units>maxCalls)throw fail("PROVIDER_UNAVAILABLE");
  // Reservation is durable/atomic in a production budget adapter. No refund for failed calls.
  const reservation=await budget.reserve({day:today(clock()),schoolId:ctx.schoolId,pupilId:ctx.pupilId,units:meta.units,role,requestId:ctx.requestId,ordinal:trace.length,limit:maxCalls});
  if(!reservation?.ok)throw fail("QUOTA_EXHAUSTED");
  const entry={role,model:meta.id,mode:meta.mode,result:"failed"};trace.push(entry);
- let timer;let result;try{result=await Promise.race([p[method](clean(payload)),new Promise((_,reject)=>{timer=setTimeout(()=>reject(fail("PROVIDER_TIMEOUT")),timeoutMs);})]);}finally{clearTimeout(timer);}entry.result="returned";
+ let timer;let result;try{result=await Promise.race([(admission?admission.run(role==="safety"?"safety":"teaching",()=>p[method](clean(payload))):p[method](clean(payload))),new Promise((_,reject)=>{timer=setTimeout(()=>reject(fail("PROVIDER_TIMEOUT")),timeoutMs);})]);}finally{clearTimeout(timer);}entry.result="returned";
  return {result,mode:meta.mode};
  };
  async function generate(o,q,plan,e,ctx,trace,reason){
