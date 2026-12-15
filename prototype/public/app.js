@@ -1,13 +1,17 @@
 const $=id=>document.getElementById(id);
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
+const goalRecords=new Map();
 let catalog=null,config=null,current=null,day=1,busy=false,profile=null,prefs=null,session=null;
-function say(text){$("status").textContent=text||"";}
+function say(text){
+ $("status").textContent=text||"";
+ $("chatStatus").textContent=text||"";
+}
 async function api(path,body){
  const r=await fetch("/api/"+path,{method:body===undefined?"GET":"POST",headers:{...(body===undefined?{}:{"Content-Type":"application/json"}),...(profile?{"X-Demo-Session":session,"X-Demo-Profile":profile.id}:{})},body:body===undefined?undefined:JSON.stringify(body),cache:"no-store"});
  const data=await r.json();if(!r.ok)throw Error(data.error||"Request failed");return data;
 }
-async function task(fn){if(busy)return;busy=true;say("Working…");document.querySelectorAll("button").forEach(b=>b.disabled=true);try{await fn();say("");}catch(e){say(e.message||"Something went wrong");}finally{busy=false;document.querySelectorAll("button").forEach(b=>b.disabled=false);$("prevDay").disabled=day===1;$("nextDay").disabled=day===20;}}
-function show(page){document.body.classList.toggle("teaching",page==="lesson");document.querySelectorAll(".page").forEach(p=>p.hidden=p.id!==page);}
+async function task(fn){if(busy)return;busy=true;say("Sending…");$("lessonBody").setAttribute("aria-busy","true");document.querySelectorAll("button").forEach(b=>b.disabled=true);try{await fn();if($("status").textContent==="Sending…")say("");}catch(e){say(e instanceof TypeError?"Couldn’t send. Check your connection and try again.":e.message||"Something went wrong");}finally{$("lessonBody").setAttribute("aria-busy","false");busy=false;document.querySelectorAll("button").forEach(b=>b.disabled=false);$("prevDay").disabled=day===1;$("nextDay").disabled=day===20;}}
+function show(page){document.body.classList.toggle("teaching",page==="lesson");if(page!=="lesson")stopVoice();document.querySelectorAll(".page").forEach(p=>p.hidden=p.id!==page);}
 function button(label,fn,cls){const b=node("button",label,cls);b.type="button";b.addEventListener("click",()=>task(fn));return b;}
 function setAi(status){$("aiStatus").textContent=status;}
 function drawSchedule(){
@@ -19,15 +23,24 @@ function drawSchedule(){
   if(i===3)panel.append(node("p","12:20 Lunch","muted"));
   const row=node("div",undefined,"period");const label=node("div");
   label.append(node("strong",l.time+" · "+l.subject),node("p",l.title+(l.human?" · Human-led":""),"muted"));
-  const buttons=node("div",undefined,"controls");buttons.append(button(l.human?"View activity":"Start lesson",()=>openLesson(l.id,"lesson")));
+  const saved=goalRecords.get(l.id);
+  if(saved)label.append(node("small",saved.passed+" of "+saved.total+" goals saved","muted"));
+  const buttons=node("div",undefined,"controls");buttons.append(button(l.human?"View activity":saved?(saved.passed===saved.total?"View result":"Resume"):"Start lesson",()=>openLesson(l.id,"lesson")));
   if(!l.human)buttons.append(button("Revise",()=>openLesson(l.id,"revision"),"secondary"));row.append(label,buttons);panel.append(row);
  }
  panel.append(node("p","15:00 End of school • revision remains available","muted"));
 }
 function annual(){const p=$("annualList");p.replaceChildren();for(const [subject,terms] of Object.entries(catalog.annual)){const u=node("details",undefined,"unit");u.append(node("summary",subject));const list=node("ol");terms.forEach((t,i)=>list.append(node("li","Half-term "+(i+1)+": "+t)));u.append(list);p.append(u);}}
 async function progress(){const p=(await api("tutor/state")).progress,root=$("progressList");root.replaceChildren();root.append(node("p",p.lessons.filter(s=>s.complete).length+" completed lesson checks · "+p.aiToday+" / "+config.dailyAICallLimit+" weighted AI units today"));
- if(!Object.keys(p.skills).length)root.append(node("p","No learning evidence yet. Complete an activity to begin."));
+ if(!Object.keys(p.skills).length&&!p.goals?.some(g=>g.passed))root.append(node("p","No learning evidence yet. Complete an activity to begin."));
  for(const [name,s] of Object.entries(p.skills)){const el=node("div",undefined,"evidence");el.append(node("strong",name.replace(/-/g," ")),node("p",s.correct+" correct / "+s.attempts+" attempts · "+s.wrong+" incorrect · "+s.independentChecks+" distinct independent checks"));root.append(el);}
+ if(p.goals?.length){
+  root.append(node("h2","Lesson goals"));
+  for(const g of p.goals){
+   const item=catalog.timetable.flatMap(d=>d.lessons).find(l=>l.id===g.lessonId.replace(/^revision:/,""));
+   root.append(node("p",(item?.title||g.lessonId)+(g.lessonId.startsWith("revision:")?" · Revision":"")+" · "+g.passed+"/"+g.total+" goals passed"));
+  }
+ }
  if(p.guidedActivities?.length){root.append(node("h2","Guided interactive practice"));for(const a of p.guidedActivities)root.append(node("p",a.lessonId+" · "+a.correct+" correct / "+a.attempts+" guided attempts"));}
  if(p.events.length){root.append(node("h2","Recent activity"));for(const e of p.events.slice().reverse())root.append(node("p",e.lessonId+" · "+e.outcome,"muted"));}
 }
@@ -42,6 +55,7 @@ function readAloud(text,question=""){
 }
 function updatePrefs(p){prefs=p;$("format").value=p.format;$("pace").value=p.pace;}
 function briefing(state){
+ goalRecords.clear();for(const g of state.progress.goals||[])goalRecords.set(g.lessonId,g);
  profile=state.profile;updatePrefs(state.preferences);$("activeProfile").textContent=profile.name+" · Year 7";
  $("briefingTitle").textContent=profile.name+" — "+profile.needs;
  const r=$("briefingBody");r.replaceChildren(node("p",profile.description),node("h2","Synthetic KS2 SATs scores"));
@@ -51,13 +65,13 @@ function briefing(state){
  current=state.lesson;show("briefing");
 }
 async function selectProfile(p){
- stopVoice();profile=p;restoreDrafts();current=null;$("lessonBody").after($("lessonPrefs"));$("lessonBody").replaceChildren();$("lessonPrefs").replaceChildren();$("helpArea").hidden=true;
+ stopVoice();profile=p;restoreDrafts();current=null;$("lessonBody").replaceChildren();$("lessonPrefs").replaceChildren();$("helpArea").hidden=true;
  $("lessonTitle").textContent="Open a timetable lesson";$("lessonMeta").textContent="";
  const state=await api("tutor/state");briefing(state);$("profilePicker").hidden=true;$("app").hidden=false;drawSchedule();annual();
 }
 async function savePrefs(next){
  const result=await api("tutor/preferences",{preferences:next,...(current?{sessionId:current.id,revision:current.revision}:{})});
- updatePrefs(result.preferences);if(result.lesson){current=result.lesson;if(!$("lesson").hidden)lesson(result.lesson);}
+ updatePrefs(result.preferences);if(result.lesson){if(!$("lesson").hidden)await lesson(result.lesson);else current=result.lesson;}
 }
 function visual(root,v,interactive){
  if(!v)return;const p=node("div",undefined,"activity");p.append(node("strong","Tutor illustration"));
@@ -273,7 +287,7 @@ function interactiveActivity(root,s){
  const a=s.activity;if(!a||typeof a==="string")return;
  const key=(s.id||s.lesson.id)+":"+a.id;
  const fresh=()=>({route:"cut",cuts:0,shared:[],count:null,order:a.items?.map(i=>i.id)||[],placements:{},values:Object.fromEntries((a.controls||[]).map(c=>[c.id,c.start]))});
- const draft=activityDrafts.get(key)||{...fresh(),step:a.state?.attempts?-1:0};
+ const draft=activityDrafts.get(key)||{...fresh(),step:s.flow||a.state?.attempts?-1:0};
  activityDrafts.set(key,draft);
  const modelling=draft.step>=0, d=modelling?fresh():draft;
  const pictures=usesPictures();
@@ -305,6 +319,23 @@ function interactiveActivity(root,s){
  workspace.replaceChildren();
  if(pictures&&(a.kind==="sort"||a.kind==="sequence")){
   pictureBoard(workspace,a,d,modelling,local,draw);
+ }else if(a.kind==="pizza-sharing"&&s.flow&&!modelling&&!d.fullPizza){
+ const tiles=node("div",undefined,"slice-tiles");
+ for(let i=0;i<4;i++){
+  const picked=d.shared.includes(i);
+  const tile=local("",()=>{
+   d.route="cut";d.cuts=2;
+   if(picked)d.shared=d.shared.filter(x=>x!==i);else d.shared.push(i);
+   draw();
+  });
+  tile.setAttribute("aria-label","Slice "+(i+1));
+  tile.setAttribute("aria-pressed",String(picked));
+  tile.append(node("i"),node("span",picked?"Selected":"Slice "+(i+1)));
+  tiles.append(tile);
+ }
+ const count=node("p",d.shared.length+" of 4 slices selected","slice-count");
+ count.setAttribute("role","status");
+ workspace.append(tiles,count);
  }else if(a.kind==="pizza-sharing"){
  const modes=node("div",undefined,"controls");for(const [v,label] of [["picture","Picture & hints"],["cut","Cut & share"]]){const b=local(label,()=>{d.route=v;draw()});b.setAttribute("aria-pressed",String(d.route===v));modes.append(b);}if(!pictures)workspace.append(modes);
  else if(d.route==="picture"&&d.count!==null){
@@ -374,104 +405,234 @@ function interactiveActivity(root,s){
   const last=draft.step===(a.kind==="pizza-sharing"?2:1);
   tools.append(button(last?"My turn":pictures?"Next →":"Show the next step",()=>changeStep(last?-1:draft.step+1)),local("Listen",()=>readAloud(cue)));
   if(prefs.format==="spoken")readAloud(draft.step===0?latest||"": "",cue);
-  heading.focus({preventScroll:true});$("lesson").scrollIntoView();
+
   return;
  }
- tools.append(local(pictures?"Replay":"Watch again",()=>changeStep(0)),local("Listen",()=>readAloud(a.prompt)),local("Hint",()=>{status.textContent=a.hint}),button("Send my answer",async()=>{
+ if(a.kind==="pizza-sharing"&&s.flow)tools.append(local(d.fullPizza?"Slices":"Cut & share",()=>{
+  d.fullPizza=!d.fullPizza;
+  if(!d.fullPizza&&d.route==="picture"&&d.count!==null)d.shared=Array.from({length:d.count},(_,i)=>i);
+  d.route="cut";saveDrafts();lesson(s);
+ }));
+ tools.append(local(pictures?"Replay":"Watch again",()=>changeStep(0)),...(s.human?[local("Listen",()=>readAloud(a.prompt))]:[]),local("Hint",()=>s.flow?task(()=>follow(s,"message",{message:"I need a hint"})):status.textContent=a.hint),button("Send my answer",async()=>{
  let payload={activityId:a.id};
- if(a.kind==="pizza-sharing"){if(d.route==="cut"&&d.cuts!==2){status.textContent=pictures?"Cut twice.":"Finish both cuts first.";return;}if(d.route==="picture"&&d.count===null){status.textContent="Choose a number first.";return;}Object.assign(payload,{route:d.route,count:d.route==="cut"?d.shared.length:d.count,cuts:d.cuts});}
+ if(a.kind==="pizza-sharing"&&s.flow&&!d.fullPizza)Object.assign(payload,{route:"picture",count:d.shared.length,cuts:0});
+ else if(a.kind==="pizza-sharing"){if(d.route==="cut"&&d.cuts!==2){status.textContent=pictures?"Cut twice.":"Finish both cuts first.";return;}if(d.route==="picture"&&d.count===null){status.textContent="Choose a number first.";return;}Object.assign(payload,{route:d.route,count:d.route==="cut"?d.shared.length:d.count,cuts:d.cuts});}
  else if(a.kind==="sequence")payload.order=d.order;
  else if(a.kind==="sort"){if(Object.keys(d.placements).length!==a.items.length){status.textContent=pictures?"Match all cards.":"Place every card in a group first.";return;}payload.placements=d.placements;}
  else payload.values=d.values;
  if(s.human){const result=await api("tutor/human-activity",{...payload,lessonId:s.lesson.id,revision:s.revision});status.textContent=result.feedback;return;}
  const result=await api("tutor/activity",{...payload,sessionId:s.id,revision:s.revision});lesson(result);
  }));
- if(a.state?.last?.correct){
+ if(s.flow){
+  const more=node("details",undefined,"practice-more");
+  more.append(node("summary","Activity tools"));
+  const extras=node("div",undefined,"controls");
+  extras.append(...tools.querySelectorAll(".secondary"));
+  more.append(extras);panel.append(more);
+ }
+ if(!s.flow&&a.state?.last?.correct){
   if(pictures)panel.append(node("p","Why? Think or say. · Not marked"));else panel.append(node("p",a.kind==="pizza-sharing"?"If every slice split in two, why would your friend still have the same share?":"Which feature helped you decide? What would change your answer?"));
   if(!pictures)panel.append(node("h3","Explain your reasoning"),node("p","Say how you worked it out, or think through the steps. Spoken reasoning is not recorded or marked."),local("Hear the explanation",()=>readAloud(a.state.last.feedback)));}
  draw();
- if(prefs.format==="spoken"&&draft.reflect!==s.index)readAloud(latest||"",cue);
- heading.focus({preventScroll:true});$("lesson").scrollIntoView();
+ if(!s.flow&&prefs.format==="spoken"&&draft.reflect!==s.index)readAloud(latest||"",cue);
+
 }
 
-function lesson(s){
- $("lessonBody").after($("lessonPrefs"));stopVoice();current=s.human?null:s;show("lesson");const root=$("lessonBody");root.replaceChildren();$("lessonPrefs").replaceChildren();
- const pictures=usesPictures();
- $("message").placeholder="Ask a question…";
- $("speak").textContent=pictures?"Read aloud":"Read explanation aloud";
- $("humanHelp").textContent=pictures?"Human help (demo)":"Request human help (demo)";
- const bar=node("div",undefined,"view-bar");
- const back=button("← Back",()=>{stopVoice();show("today")},"secondary");
- bar.append(back);
- if(s.human||s.stage==="guided"){
-  for(const [label,value] of [["Words","words"],["Pictures","pictures"]]){
-   const b=button(label,()=>{
-    try{sessionStorage.setItem(draftKey()+":view",value)}catch{throw Error("Enable tab storage to change view.")}
-    lesson(s);
-   },"secondary");
-   b.setAttribute("aria-pressed",String(pictures===(value==="pictures")));bar.append(b);
+function showDiagram(parent,s,goal){
+ const fig=node("figure",undefined,"inline-diagram");
+ if(s.flow.topic==="mathematics-1"){
+  if(goal===0){
+   const pie=node("div",undefined,"quarter-pie");
+   pie.setAttribute("role","img");pie.setAttribute("aria-label","One of four equal slices highlighted");
+   fig.append(pie,node("figcaption","One quarter = ¼"));
+  }else{
+   const bars=goal===1?[[2,1],[4,2]]:[[3,1],[6,2]];
+   for(const [parts,n] of bars){
+    const bar=node("div",undefined,"part-bar");
+    for(let i=0;i<parts;i++)bar.append(node("span",undefined,i<n?"shaded":""));
+    fig.append(bar,node("figcaption",n+" / "+parts));
+   }
   }
+ }else{
+  const a=s.flow.example;
+  if(a?.items){
+   const row=node("div",undefined,"mini-cards");
+   const labels=pictureCards[s.flow.topic][0].split("|");
+   for(const item of a.items.slice(0,2)){
+    const [icon,...words]=labels[a.items.indexOf(item)].split(" ");
+    const card=node("div");
+    card.append(pictureIcon(icon),node("span",words.join(" ")));row.append(card);
+   }
+   fig.append(row);
+  }else if(a?.controls){
+   const values=Object.fromEntries(a.controls.map(c=>[c.id,c.start]));
+   if(!liveDiagram(fig,a.diagram,values)){
+    const preview=node("div",undefined,"model-preview");
+    if(a.diagram==="tone")preview.classList.add("tint-example");
+    else if(a.diagram==="composition")preview.textContent="·  ·  ●\n·  ·  ·\n·  ·  ·";
+    else if(a.diagram==="grid")preview.textContent="■ ■ ■\n■ ■ ■";
+    else preview.textContent=({rhythm:"● ·  ● ·",dynamics:"▮ ▸ ▮▮▮",texture:"♪  ♫  ♪"})[a.diagram];
+    fig.append(preview,node("figcaption","Example"));
+   }
+  }else if(s.visual)visual(fig,s.visual,false);
+  else return;
  }
- root.append(bar);
- $("lessonMeta").textContent="Adult demo · Authored";
- if(s.human){$("lessonTitle").textContent=s.lesson.subject+" · "+s.lesson.title;$("lessonMeta").textContent="Human-led session";if(!pictures)root.append(node("p",typeof s.activity==="string"?s.activity:"Your teacher leads this physical lesson. Use the planning activity below."));interactiveActivity(root,s);$("helpArea").hidden=true;return;}
- if(s.preferences)updatePrefs(s.preferences);
- $("lessonTitle").textContent=s.subject+" · "+s.title;$("lessonMeta").textContent="Adult demo · Authored · "+(s.complete?"Complete":s.stage==="independent"?"Check":s.stage==="guided"?"Practice":s.stage);
- const meta=node("p",formatLabels[prefs.format]+" · "+paceLabels[prefs.pace]+" · "+(s.teaching?.level||"guided")+" · same curriculum objective","muted");if(!pictures)root.append(meta);
- const conversation=node("div",undefined,"conversation");conversation.setAttribute("aria-live","polite");
- for(const t of (s.turns||[]).slice(-1)){const bubble=node("article",undefined,t.role==="pupil"?"bubble pupil":"bubble tutor");bubble.append(node("strong",t.role==="pupil"?profile.name:"AI tutor"),node("p",t.text));if(t.role==="tutor")bubble.append(node("small",t.source==="live-checked"?"Verified model response":t.source==="authored-fallback"||t.source==="authored-explanation"?"Authored teaching · live AI unavailable":"Lesson policy / assessment","muted"));conversation.append(bubble);}
- if(pictures&&s.stage==="guided"){
-  const turn=s.turns?.at(-1),last=s.activity?.state?.last;
-  const more=node("details",undefined,"tutor-more");
-  const checked=last&&turn?.text===last.feedback;
-  const item=s.activity?.items?.find(x=>turn?.text?.includes("“"+x.label+"”"));
-  const card=item&&pictureCards[s.activity.id.replace("-activity-v1","")][0].split("|")[s.activity.items.indexOf(item)];
-  const step=turn?.text?.match(/^Look at step (\d+)/);
-  const retry=card?"Check "+card.split(" ").slice(1).join(" "):step?"Check step "+step[1]:"Try again · See hint";
-  const summary=checked?(last.correct?"✓ Well done":last.count===2?"½ now · Add 1":last.count===4?"Take 1 back":last.count===1?"Add 2 more":last.count===0?"Move 3 slices":retry):"Tutor · More";
-  more.append(node("summary",summary),conversation);
-  more.open=!checked&&s.turns?.at(-2)?.role==="pupil";
-  root.append(more);
- }else root.append(conversation);
- if(s.stage==="guided"){
-  const options=node("details");
-  options.append(node("summary",pictures?"Pace & help":"Change pace, presentation or take a break"),$("lessonPrefs"));
-  if(!pictures)root.append(options);
-  if(s.visual&&!pictures){
-   const extra=node("details");
-   extra.append(node("summary","Compare another example"));
-   visual(extra,s.visual,true);
-   root.append(extra);
-  }
-  const active=activityDrafts.get(s.id+":"+s.activity?.id);
-  const answering=active?.step===-1&&s.activity?.state.last?.correct&&active.reflect===s.index;
-  if(!pictures||!answering)interactiveActivity(root,s);
-  if(pictures)root.append(options);
- }
- $("helpArea").hidden=s.complete||s.stage==="awaiting-help"||s.stage==="paused";
- if(s.stage==="awaiting-help"){root.append(node("p","Welfare demonstration paused. No real school staff connected. Reset this synthetic profile for a new demonstration."));return;}
- if(s.stage==="paused"){if(s.exhausted){root.append(node("p","No unused questions remain. Choose another lesson; no independent completion recorded."));}else root.append(button("Resume as adult demonstrator",async()=>lesson(await api("tutor/resume",{sessionId:s.id,revision:s.revision,confirm:"ADULT DEMO RESUME"}))));return;}
- if(s.complete){root.tabIndex=-1;root.focus();root.append(node("h2","Independent check complete"),node("p",s.fact),node("p","You answered independently. Your guided practice and spoken thinking are separate from this result."),button("View learning record",async()=>{await progress();show("progress");}));return;}
- if(s.stage==="guided"){
- for(const [k,label] of Object.entries(formatLabels))$("lessonPrefs").append(button(label,()=>savePrefs({...prefs,format:k}),"secondary"));
- for(const [k,label] of Object.entries(paceLabels))$("lessonPrefs").append(button(label,()=>savePrefs({...prefs,pace:k}),"secondary"));
- $("lessonPrefs").append(button("Take a short break",async()=>lesson(await api("tutor/human-help",{sessionId:s.id,revision:s.revision})),"secondary"));
- }
- if(s.stage==="guided"&&s.activity){
-  const draft=activityDrafts.get(s.id+":"+s.activity.id);
-  if(!s.activity.state.last?.correct||draft.step>=0)return;
-  if(draft.reflect!==s.index){
-   root.append(button(pictures?"Try a question →":"I’ve thought it through · try a question",()=>{draft.reflect=s.index;saveDrafts();lesson(s);}));
-   return;
-  }
- }
- const question=node("div",undefined,"bubble tutor");question.append(node("strong",s.stage==="independent"?"Independent check":"Your tutor asks"),node("p",s.question));root.append(question);question.tabIndex=-1;question.focus();
- const answer=choice=>api("tutor/answer",{sessionId:s.id,revision:s.revision,index:s.index,choice}).then(lesson);
- if(s.options?.length){const choices=node("div",undefined,"choices");for(const choice of s.options)choices.append(button(choice,()=>answer(choice)));root.append(choices);}
- else{const form=node("form",undefined,"controls"),input=node("input");input.type="text";input.inputMode="decimal";input.maxLength=24;input.placeholder="Type your answer";input.setAttribute("aria-label","Your answer");const submit=node("button","Send answer");submit.type="submit";form.append(input,submit);form.addEventListener("submit",e=>{e.preventDefault();task(()=>answer(input.value.trim()));});root.append(form);}
- if(prefs.format==="spoken"){const t=s.turns?.filter(x=>x.role==="tutor").at(-1)?.text||s.feedback;readAloud(t,s.question||"");}
+ parent.append(fig);
 }
-async function openLesson(id,mode){lesson(await api("tutor/start",{lessonId:id,mode}));}
+function follow(s,action,data){
+ return api("tutor/"+action,{sessionId:s.id,revision:s.revision,...data}).then(lesson);
+}
+function questionCard(root,s){
+ const form=node("form",undefined,"answer-card");
+ const field=node("fieldset"),legend=node("legend",s.question);
+ field.append(legend);form.append(field);
+ const draftId=s.id+":question:"+s.index;
+ const selected=activityDrafts.get(draftId);
+ if(s.flow.phase==="pair"){
+  const blocks=node("div",undefined,"part-bar");
+  for(let i=0;i<8;i++)blocks.append(node("span",undefined,i<4?"shaded":""));
+  blocks.setAttribute("role","img");blocks.setAttribute("aria-label","Half of eight equal blocks shaded");field.append(blocks);
+ }
+ for(const value of s.options){
+  const label=node("label"),radio=node("input");
+  radio.type="radio";radio.name="choice";radio.value=value;radio.required=true;
+  radio.checked=selected===value;
+  radio.onchange=()=>{activityDrafts.set(draftId,value);saveDrafts()};
+  label.append(radio,node("span",value));field.append(label);
+ }
+ const send=node("button","Send my answer","primary");
+ send.type="submit";form.append(send);
+ form.onsubmit=e=>{
+  e.preventDefault();
+  const choice=new FormData(form).get("choice");
+  if(choice)task(()=>follow(s,["pair","check"].includes(s.flow.phase)?"goal":"answer",{index:s.index,choice}));
+ };
+ root.append(form);
+}
+function numericTurn(s,value){
+ return !!s?.question&&!s.options.length&&/^[-+]?\d+(?:[./]\d+)?$/.test(value.trim());
+}
+function tutorSettings(s){
+ const panel=$("lessonPrefs");panel.replaceChildren();
+ const options=node("details"),summary=node("summary","Pace & view");
+ const controls=node("div",undefined,"controls");
+ const pictures=usesPictures();
+ for(const [title,value] of [["Pictures","pictures"],["Words","words"]]){
+  const b=button(title,()=>{
+   try{sessionStorage.setItem(draftKey()+":view",value)}catch{throw Error("Enable tab storage to switch views.")}
+   lesson(s);
+  },"secondary");
+  b.setAttribute("aria-pressed",String(pictures===(value==="pictures")));controls.append(b);
+ }
+ if(!s.human){
+  for(const [key,labels] of [["format",formatLabels],["pace",paceLabels]]){
+   const label=node("label",key==="format"?"Explanation":"Pace"),select=node("select");
+   for(const [value,title] of Object.entries(labels)){
+    const option=node("option",title);option.value=value;select.append(option);
+   }
+   select.value=prefs[key];
+   select.onchange=()=>task(()=>savePrefs({...prefs,[key]:select.value}));
+   label.append(select);controls.append(label);
+  }
+  controls.append(button("Take a break",()=>follow(s,"message",{message:"Take a break"}),"secondary"));
+ }
+ options.append(summary,controls);panel.append(options);
+}
+function lesson(s){
+ if(!s.human&&!s.flow&&!["paused","awaiting-help"].includes(s.stage))throw Error("Reopen this lesson from your timetable.");
+ stopVoice();show("lesson");
+ if(s.preferences)updatePrefs(s.preferences);
+ const f=s.flow,phase=f?.phase||s.stage,pe=s.human;
+ const done=s.complete||phase==="review"||s.exhausted;
+ const stopped=done||phase==="paused"||phase==="awaiting-help";
+ const numeric=!!s.question&&!s.options.length;
+ const root=$("lessonBody"),input=$("message");
+ const old=current;
+ if(!pe&&old?.id===s.id&&old?.preferences?.format!==s.preferences?.format&&["text","pictures","interactive"].includes(s.preferences?.format)){
+  try{sessionStorage.setItem(draftKey()+":view",s.preferences.format==="text"?"words":"pictures")}catch{}
+ }
+ current=pe?null:s;
+ if(old?.id!==s.id||old?.index!==s.index||stopped||pe)input.value="";
+ if(numeric)input.value=activityDrafts.get(s.id+":number:"+s.index)||"";
+ input.oninput=()=>{
+  if(numeric){
+   const key=s.id+":number:"+s.index;
+   if(numericTurn(s,input.value)&&input.value.length<=24)activityDrafts.set(key,input.value);
+   else activityDrafts.delete(key);
+   saveDrafts();
+  }
+ };
+ root.replaceChildren();
+ $("lessonTitle").textContent=pe?"With your teacher":"Your tutor";
+ $("lessonMeta").textContent=pe?s.lesson.title:s.subject+" · "+(f?.goals[f.goal]||s.title);
+ const total=f?.goals.length||1,passed=f?.passed||0;
+ $("goalCount").textContent=pe?"PE":s.complete?total+" of "+total+" saved":f?"Goal "+(f.goal+1)+" of "+total:"Paused";
+ if(f){goalRecords.set(s.id,{passed,total});drawSchedule()}
+ const meter=$("goalProgress");meter.hidden=pe||!f;meter.max=total;meter.value=passed;
+ meter.setAttribute("aria-label",passed+" of "+total+" goals passed");
+ $("helpArea").hidden=!!stopped;
+ $("helpForm").hidden=!!pe;
+ $("humanHelp").hidden=!!pe;
+ $("speak").hidden=!!pe;
+ $("lessonPrefs").replaceChildren();
+ if(!stopped)tutorSettings(s);
+ $("lessonBody").setAttribute("aria-label",pe?"Teacher-led planning":"Tutor conversation");
+ input.placeholder=numeric?"Answer or ask for help…":"Talk to your tutor…";
+ input.maxLength=300;
+ $("chatSend").textContent=numeric?"Send my answer":"↑";
+ $("chatSend").setAttribute("aria-label",numeric?"Send my answer":"Send message");
+ const bubble=(text,role="tutor")=>{
+  const article=node("article",undefined,"turn "+role);
+  article.append(node("span",role==="pupil"?"You: ":"Tutor: ","sr-only"),node("span",text));
+  root.append(article);return article;
+ };
+ if(pe){
+  bubble("Your teacher leads PE. Let’s plan together.");
+  interactiveActivity(root,s);
+ }else{
+  const turns=s.turns||[];
+  for(const [i,t] of turns.entries()){
+   const article=bubble(t.text,t.role);
+   if(t.diagram!==undefined&&(f?.topic==="mathematics-1"||i===turns.length-1))showDiagram(article,s,t.diagram);
+  }
+  if(phase==="intro"||phase==="reflect"){
+   if(phase==="reflect")bubble("Why does that work? Think it through or say it aloud. I won’t record or mark it.");
+   const quick=node("div",undefined,"quick");
+   quick.append(button(phase==="intro"?"I understand":"Try on my own",()=>follow(s,"message",{message:"I understand"})),
+    button("Explain differently",()=>follow(s,"message",{message:"Explain differently"}),"secondary"));
+   root.append(quick);
+  }else if(phase==="practice")interactiveActivity(root,s);
+  else if(s.question){
+   if(numeric)bubble(s.question);
+   else questionCard(root,s);
+  }else if(phase==="awaiting-help"){
+   bubble("Lesson paused. Please talk to a trusted adult. No school staff are connected here.");
+  }else if(done){
+   const card=node("section",undefined,"summary-card");
+   card.append(node("h2",s.complete?"Lesson complete":"Practice still needed"));
+   if(f){
+    card.append(node("p",passed+" of "+total+" goals saved."));
+    for(const [i,title] of f.goals.entries())card.append(node("p",(i<passed?"✓ Shown independently · ":"Review · ")+title));
+   }
+   if(!s.complete){
+    card.append(node("p","No fresh check is left here. Ask your teacher for another example."));
+    if(s.mode!=="revision")card.append(button("Start revision",()=>openLesson(s.lessonId,"revision"),"secondary"));
+   }
+   card.append(button("Return to timetable",()=>show("today")),button("Learning record",async()=>{await progress();show("progress")},"secondary"));
+   root.append(card);
+  }else if(phase==="paused")root.append(button("Resume as adult demonstrator",()=>follow(s,"resume",{confirm:"ADULT DEMO RESUME"})));
+  if(prefs.format==="spoken"&&!root.querySelector("[inert]"))readAloud(turns.at(-1)?.text||"",s.question||"");
+ }
+ const latest=root.querySelector(".turn:last-of-type");
+ if(latest){
+  latest.tabIndex=-1;latest.focus({preventScroll:true});
+ }
+ root.scrollTop=root.scrollHeight;
+ if(latest&&root.lastElementChild?.offsetHeight>root.clientHeight*.7){
+  root.scrollTop=Math.max(0,root.scrollTop+latest.getBoundingClientRect().top-root.getBoundingClientRect().top-10);
+ }
+}
+async function openLesson(id,mode="lesson"){lesson(await api("tutor/start",{lessonId:id,mode,flowVersion:1}));}
 task(async()=>{
  try{session=localStorage.getItem("astra-demo-session-v1");}catch{}
  if(!/^[a-f0-9]{32}$/.test(session||"")){session=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,"0")).join("");try{localStorage.setItem("astra-demo-session-v1",session);}catch{}}
@@ -482,15 +643,26 @@ task(async()=>{
  for(const p of data.profiles){const card=node("div",undefined,"profile-card");card.append(node("h2",p.name),node("p",p.needs,"muted"),node("p",p.description),node("p","SATs: Maths "+p.sats.maths+" · Reading "+p.sats.reading+" · GPS "+p.sats.gps),button("Enter "+p.name+"'s profile",()=>selectProfile(p)));$("profileCards").append(card);}
  $("loading").hidden=true;$("profilePicker").hidden=false;
 });
-$("changeProfile").addEventListener("click",()=>task(async()=>{document.body.classList.remove("teaching");stopVoice();profile=null;current=null;$("app").hidden=true;$("profilePicker").hidden=false;$("lessonBody").after($("lessonPrefs"));$("lessonBody").replaceChildren();$("message").value="";}));
+$("changeProfile").addEventListener("click",()=>task(async()=>{document.body.classList.remove("teaching");stopVoice();profile=null;current=null;$("app").hidden=true;$("profilePicker").hidden=false;$("lessonBody").replaceChildren();$("message").value="";}));
 $("enterTimetable").addEventListener("click",()=>task(async()=>show("today")));
 $("compareLesson").addEventListener("click",()=>task(()=>openLesson("d1-p1","lesson")));
 $("preferencesForm").addEventListener("submit",e=>{e.preventDefault();task(()=>savePrefs({format:$("format").value,pace:$("pace").value}));});
-document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>task(async()=>{const page=b.dataset.page;if(page==="progress")await progress();if(page==="briefing"){briefing(await api("tutor/state"));return;}if(page==="lesson"){const s=(await api("tutor/state")).lesson;if(s){lesson(s);return;}show("today");say("Pick a lesson first.");return;}show(page);})));
+document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>task(async()=>{const page=b.dataset.page;if(page==="progress")await progress();if(page==="briefing"){briefing(await api("tutor/state"));return;}if(page==="lesson"){const s=(await api("tutor/state")).lesson;if(s)return s.flow||["paused","awaiting-help"].includes(s.stage)?lesson(s):openLesson(s.lessonId,s.mode);show("today");say("Pick a lesson first.");return;}show(page);})));
 $("day").addEventListener("change",()=>{day=Number($("day").value);drawSchedule();$("prevDay").disabled=day===1;$("nextDay").disabled=day===20;});
 $("prevDay").addEventListener("click",()=>task(async()=>{day=Math.max(1,day-1);drawSchedule();}));
 $("nextDay").addEventListener("click",()=>task(async()=>{day=Math.min(20,day+1);drawSchedule();}));
-$("helpForm").addEventListener("submit",e=>{e.preventDefault();task(async()=>{if(!current)return;const message=$("message").value;if(!message.trim())return;$("message").value="";lesson(await api("tutor/message",{sessionId:current.id,revision:current.revision,message}));});});
+$("exitLesson").addEventListener("click",()=>{if(!busy){stopVoice();show("today");$("message").value="";$("day").focus()}});
+$("helpForm").addEventListener("submit",e=>{
+ e.preventDefault();
+ task(async()=>{
+  const input=$("message"),message=input.value.trim();
+  if(!current||!message)return;
+  const prior=current;
+  if(numericTurn(prior,message))await follow(prior,"answer",{index:prior.index,choice:message});
+  else await follow(prior,"message",{message});
+  if(!current?.question||current.options.length||current.index!==prior.index)input.value="";
+ });
+});
 $("humanHelp").addEventListener("click",()=>task(async()=>{if(current)lesson(await api("tutor/human-help",{sessionId:current.id,revision:current.revision}));}));
-$("speak").addEventListener("click",()=>{if(current)readAloud(current.turns?.filter(x=>x.role==="tutor").at(-1)?.text||current.feedback,current.stage==="guided"?current.activity?.prompt||"":current.question||"");});
-$("reset").addEventListener("click",()=>task(async()=>{if(!window.confirm("Reset only this pupil’s synthetic learning record?"))return;await api("tutor/reset",{confirm:"RESET PROFILE"});activityDrafts.clear();saveDrafts();try{sessionStorage.removeItem(draftKey()+":view")}catch{}current=null;stopVoice();$("lessonPrefs").replaceChildren();$("lessonTitle").textContent="Open a timetable lesson";$("lessonMeta").textContent="";$("lessonBody").after($("lessonPrefs"));$("lessonBody").replaceChildren();$("helpArea").hidden=true;await progress();}));
+$("speak").addEventListener("click",()=>{if(current)readAloud(current.turns?.filter(x=>x.role==="tutor").at(-1)?.text||current.feedback,current.question||current.activity?.prompt||"");});
+$("reset").addEventListener("click",()=>task(async()=>{if(!window.confirm("Reset only this pupil’s synthetic learning record?"))return;await api("tutor/reset",{confirm:"RESET PROFILE"});goalRecords.clear();drawSchedule();activityDrafts.clear();saveDrafts();try{sessionStorage.removeItem(draftKey()+":view")}catch{}current=null;stopVoice();$("lessonPrefs").replaceChildren();$("lessonTitle").textContent="Open a timetable lesson";$("lessonMeta").textContent="";$("lessonBody").replaceChildren();$("helpArea").hidden=true;await progress();}));

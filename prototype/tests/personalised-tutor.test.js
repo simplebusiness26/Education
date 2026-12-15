@@ -124,3 +124,117 @@ test("picture prompts and captions cover the public activity bank",async()=>{
   if(a.groups)assert.equal(groups.split("|").length,a.groups.length,id);
  }
 });
+
+import {ACTIVITIES} from "../src/activities.js";
+const chatStart=(t,lessonId="d1-p1",mode="lesson")=>t.post("start",{lessonId,mode,flowVersion:1});
+const chat=(t,s,message="I understand")=>t.post("message",{...body(s),message});
+const goal=(t,s,choice)=>t.post("goal",{...body(s),index:s.index,choice});
+const answer=(t,s,choice)=>t.post("answer",{...body(s),index:s.index,choice});
+function practise(t,s,count=3){
+ const id=s.flow.topic,a=ACTIVITIES[id];
+ const input=a.kind==="pizza-sharing"?{route:"picture",cuts:0,count}:a.kind==="sort"?
+  {placements:Object.fromEntries(a.items.map(x=>[x.id,x.group]))}:a.kind==="sequence"?{order:a.expected}:{values:a.expected};
+ return t.post("activity",{...body(s),activityId:s.activity.id,...input});
+}
+test("conversation gates, draft-compatible help, stale turns, recovery and progress",async()=>{
+ const {make}=fixture(),t=make("oliver");
+ let s=await chatStart(t);
+ assert.equal(s.flow.phase,"intro");assert.equal(s.question,null);
+ await assert.rejects(answer(t,s,"4"));
+ s=await chat(t,s,"I don’t understand");
+ assert.equal(s.flow.diagram,true);
+ s=await chat(t,s);assert.equal(s.flow.phase,"practice");
+ s=await chat(t,s,"I don't understand that exercise");
+ assert.equal(s.flow.phase,"practice");assert.match(s.turns.at(-1).text,/Tap/);
+ s=await chat(t,s,"Show me a diagram");
+ s=await chat(t,s,"shorter steps");
+ assert.equal(s.preferences.format,"pictures");assert.equal(s.preferences.pace,"short");
+ const stale=s;
+ s=await practise(t,s,2);assert.match(s.turns.at(-1).text,/two quarters/);
+ await assert.rejects(practise(t,stale));
+ s=await practise(t,s);assert.equal(s.flow.phase,"reflect");
+ s=await chat(t,s);assert.equal(s.flow.phase,"check");
+ assert.equal(s.activity,null);assert.equal(s.visual,null);assert.equal(s.flow.example,null);
+ await assert.rejects(goal(t,s,"made up"));await assert.rejects(answer(t,s,"4"));
+ const first=s.index;
+ s=await chat(t,s,"why");
+ assert.equal(s.flow.phase,"practice");assert.equal(s.flow.passed,0);
+ s=await chat(t,await practise(t,s));assert.notEqual(first,s.index);
+ s=await goal(t,s,"1/6");assert.equal(s.flow.passed,1);
+ const returned=(await make("oliver").get()).lesson;
+ assert.equal(returned.flow.goal,1);
+ assert.equal((await make("sophie").get()).lesson,null);
+ assert.equal((await make("oliver","c".repeat(32)).get()).lesson,null);
+ s=await chat(t,returned);s=await goal(t,s,"2");assert.equal(s.flow.phase,"pair");
+ s=await goal(t,s,"4");s=await chat(t,s);s=await goal(t,s,"5/10");
+ assert.equal(s.flow.goal,2);
+ s=await chat(t,s);s=await answer(t,s,"4");
+ assert.equal(s.flow.phase,"independent");assert.equal(s.flow.passed,2);
+ const previous=s.index;
+ s=await chat(t,s,"help");assert.equal(s.flow.phase,"apply");
+ const keys={"fraction-standard-2":"9","fraction-independent":"15","fraction-foundation":"1/2","fraction-retry":"4/6","fraction-challenge":"35","fraction-transfer":"54"};
+ s=await answer(t,s,keys[s.index]);assert.equal(s.flow.phase,"independent");assert.notEqual(s.index,previous);
+ s=await answer(t,s,keys[s.index]);assert.equal(s.flow.phase,"complete");assert.equal(s.flow.passed,3);
+ assert.equal((await t.get()).progress.goals[0].passed,3);
+ const revision=await chatStart(t,"d1-p1","revision");
+ assert.equal(revision.flow.passed,0);
+ assert.equal((await chatStart(t)).flow.passed,3);
+});
+test("conversation exhaustion, break and welfare block unsupported advancement",async()=>{
+ const t=fixture().make("jacob");
+ let s=await chat(t,await chatStart(t));
+ s=await chat(t,s,"take a break");assert.equal(s.stage,"paused");
+ s=await t.post("resume",{...body(s),confirm:"ADULT DEMO RESUME"});
+ for(const wrong of ["5/2","6/1"]){
+  s=await chat(t,await practise(t,s));s=await goal(t,s,wrong);
+ }
+ assert.equal(s.flow.phase,"review");assert.equal(s.complete,false);
+ await assert.rejects(answer(t,s,"4"));
+ s=await chat(t,s,"I understand but I am scared to go home");
+ assert.equal(s.stage,"awaiting-help");assert.equal(s.activity,null);
+ await assert.rejects(chatStart(t,"d1-p2"));
+ await assert.rejects(chat(t,s));
+});
+test("conversation covers all periods, all activity types and supervised PE",async()=>{
+ const t=fixture().make("amelia");let count=0;
+ for(const l of DATA.timetable.flatMap(day=>day.lessons)){
+  let s=await chatStart(t,l.id);count++;
+  if(l.human){assert.ok(s.human);assert.equal(s.flow,undefined);continue;}
+  assert.equal(s.flow.phase,"intro");s=await chat(t,s);
+  assert.equal(s.flow.phase,"practice");s=await practise(t,s);
+  assert.equal(s.flow.phase,"reflect");s=await chat(t,s);
+  assert.equal(s.flow.phase,"check");assert.equal(s.options.length,3);
+  assert.equal(s.flow.passed,0);assert.equal(s.correct,0);
+ }
+ assert.equal(count,100);
+});
+test("an existing answered lesson retains its engine item and its saved evidence",async()=>{
+ const t=fixture().make("oliver");
+ let s=await start(t);s=await answer(t,s,"4");
+ const upgraded=await chatStart(t);
+ assert.equal(upgraded.index,s.index);assert.equal(upgraded.stage,"independent");
+ assert.equal(upgraded.flow.legacy,true);assert.equal(upgraded.attempts,1);
+});
+test("revision completes separately and a failed check gets a new item",async()=>{
+ const {make}=fixture(),t=make("oliver");
+ const lesson=await chatStart(t,"d1-p3");
+ let s=await chatStart(t,"d1-p3","revision");
+ const practice=async s=>chat(t,await practise(t,s));
+ s=await practice(await chat(t,s));
+ const old=s.index;
+ s=await goal(t,s,"Nucleus");
+ assert.equal(s.flow.passed,0);
+ s=await practice(s);
+ assert.notEqual(s.index,old);
+ s=await goal(t,s,"Cytoplasm");
+ assert.equal(s.flow.passed,1);
+ s=await chat(t,s);
+ for(let n=0;n<2;n++)s=await answer(t,s,s.question.includes("controls")?"Cell membrane":"Nucleus");
+ assert.ok(s.complete);assert.equal(s.flow.passed,2);
+ const original=await chatStart(t,"d1-p3");
+ assert.equal(original.flow.passed,lesson.flow.passed);
+ assert.equal(original.flow.phase,"intro");
+ assert.equal((await chatStart(t,"d1-p3","revision")).flow.passed,2);
+ await t.post("reset",{confirm:"RESET PROFILE"});
+ assert.deepEqual((await t.get()).progress.goals,[]);
+});
