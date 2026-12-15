@@ -71,3 +71,38 @@ test("all original periods remain available for each profile",async()=>{
  }
  assert.equal(count,400);
 });
+
+test("pizza corrections follow the action, never independent credit",async()=>{
+ for(const id of Object.keys(PROFILES)){
+  const t=fixture().make(id);
+  let s=await start(t);
+  const attempt=count=>t.post("activity",{...body(s),activityId:s.activity.id,route:"cut",cuts:2,count});
+  await assert.rejects(attempt(5));
+  for(const [n,cue] of [[1,/One quarter/],[2,/Two quarters/],[4,/whole/],[3,/3\/4/]]){
+   s=await attempt(n);
+   assert.match(s.activity.state.last.feedback,cue);
+   assert.equal(s.stage,"guided");
+   assert.equal(s.attempts,0);
+  }
+  const stale=body(s);
+  s=await t.post("message",{...body(s),message:"I am scared to go home"});
+  assert.equal(s.stage,"awaiting-help");
+  for(const key of [stale,body(s)])await assert.rejects(t.post("activity",{...key,activityId:"mathematics-1-activity-v1",route:"cut",cuts:2,count:3}));
+ }
+});
+
+test("single-item topics have a distinct personalised independent question",async()=>{
+ const t=fixture().make("oliver"),seen=new Set();
+ for(const lesson of DATA.timetable.flatMap(day=>day.lessons)){
+  const topic=DATA.topics[lesson.topicId];
+  if(lesson.human||/^(mathematics|science|english)-/.test(topic.id)||seen.has(topic.id))continue;
+  seen.add(topic.id);
+  const s=await t.post("start",{lessonId:lesson.id,mode:"lesson"});
+  const next=await t.post("answer",{...body(s),index:s.index,choice:topic.correct});
+  assert.equal(next.stage,"independent",topic.id);
+  assert.notEqual(next.question,s.question);
+  assert.equal(next.activity,null);
+  assert.equal(new Set(next.options).size,3);
+ }
+ assert.equal(seen.size,40);
+});

@@ -2,3 +2,14 @@
 #profileCards,.scores{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.profile-card{border:1px solid #d8dfe6;border-radius:10px;padding:14px}.profile-card h2{margin-top:0}.scores strong{font-size:1.6rem}#preferencesForm{display:grid;gap:.6rem;max-width:460px;margin:1rem 0}.conversation{display:flex;flex-direction:column;gap:12px}.bubble{border:1px solid #d8dfe6;border-radius:12px;padding:12px 16px;max-width:92%;margin:.4rem 0;line-height:1.65}.bubble.tutor{background:#edf3f8;align-self:flex-start}.bubble.pupil{background:#fff;align-self:flex-end}.bubble p{margin:.4rem 0}#lessonPrefs{margin:1rem 0}#lessonPrefs button{font-size:.85rem}#activeProfile{margin-right:auto}.scores .activity{margin:0}@media(max-width:550px){.bubble{max-width:100%}.scores{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 .interactive-panel{margin:1.1rem 0;padding:1rem;background:#fff8ea;border:1px solid #e9d6ae;border-radius:16px;color:#302554}.interactive-panel h2{margin:.5rem 0}.interactive-panel .controls{margin:.65rem 0}.interactive-panel button[aria-pressed=true]{background:#633cc8;color:white}.pizza-scene{width:100%;max-height:320px;touch-action:none;user-select:none;display:block;background:#fff4df;border-radius:16px}.pizza-scene g[data-piece]{cursor:grab}.pizza-scene g:focus path{stroke:#4321b1;stroke-width:4}.activity-sequence{padding-left:1.7rem}.activity-sequence li{margin:.5rem 0;padding:.55rem;background:white;border:1px solid #d8dfe6;border-radius:8px}.activity-sequence span{display:block;margin-bottom:.4rem}.activity-sequence button{margin-right:.35rem}.sort-cards,.sort-bins{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.55rem;margin:.8rem 0}.sort-card,.sort-bin{background:#fff;border:1px solid #d8dfe6;border-radius:8px;padding:.65rem;overflow-wrap:anywhere}.sort-card select{width:100%;margin-top:.5rem}.sort-bin{border:2px dashed #a79ac5;min-height:80px}.simulation-preview{padding:.8rem;background:white;border-radius:8px;margin:.8rem 0}.sim-grid{display:grid;gap:3px;max-width:450px}.sim-grid span{text-align:center;background:#e5e4fa;border-radius:3px;padding:.2rem;min-width:0}.interactive-panel input[type=range]{display:block;width:100%;max-width:400px;accent-color:#633cc8}.tone-swatch{height:90px;border:1px solid #777;border-radius:8px}.activity-feedback{font-weight:600;color:#503197}.interactive-panel label{margin-top:.65rem}
+#lesson summary{cursor:pointer;font-weight:650;padding:.8rem 0}
+#lesson :focus-visible{outline:3px solid #6843cb;outline-offset:3px}
+#lesson :is(button,select,input){min-height:44px;max-width:100%}
+#lesson .interactive-panel [inert]{pointer-events:none}
+#lesson [hidden]{display:none}
+#lesson .interactive-panel h2,.bubble{scroll-margin-top:4rem}
+@media(max-width:540px){
+ #lesson,.interactive-panel{padding:.75rem}
+ #lesson .controls>*{min-width:0;overflow-wrap:anywhere}
+ #lesson .sort-cards,#lesson .sort-bins{grid-template-columns:1fr}
+}

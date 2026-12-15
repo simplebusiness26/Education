@@ -83,7 +83,7 @@ export function explanation(topic,plan,{intent="explain",intro=false,incorrect=f
  if(p.format==="worked")return lead+"First, identify the key concept. "+fact+" Next, apply that rule to the question and explain your reasoning.";
  if(p.format==="interactive")return lead+fact+" Let's apply this idea to one short task.";
  if(p.format==="spoken")return lead+"Listen to this explanation. "+fact+" Then try the question.";
- if(p.format==="pictures")return lead+fact+" Focus on the key terms in the activity. A topic-specific diagram is not yet available for this lesson.";
+ if(p.format==="pictures")return lead+fact+" Focus on the key terms in the activity. Look for those clues in the workspace.";
  return lead+fact+" Use this idea when you answer.";
 }
 export function visualFor(topic,plan,stage){

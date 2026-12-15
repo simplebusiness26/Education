@@ -66,6 +66,8 @@ export const ACTIVITIES={
 export function activityFor(topicId){
  const a=ACTIVITIES[topicId];if(!a)return null;
  const {expected,explain,...rest}=a;
+ if(a.kind==="sequence")rest.firstStep=expected[0];
+ if(a.kind==="sort")rest.firstGroup=a.items[0].group;
  return {id:topicId+"-activity-v1",...rest,...(a.kind==="sort"?{items:a.items.map(({id,label})=>({id,label}))}:{})};
 }
 export function markActivity(topicId,body){
@@ -85,5 +87,19 @@ export function markActivity(topicId,body){
   if(!body.values||typeof body.values!=="object"||Array.isArray(body.values)||Object.keys(body.values).length!==a.controls.length||!a.controls.every(c=>Object.hasOwn(body.values,c.id)&&Number.isInteger(body.values[c.id])&&body.values[c.id]>=c.min&&body.values[c.id]<=c.max))throw Error("INVALID_ACTIVITY");
   correct=a.controls.every(c=>body.values[c.id]===a.expected[c.id]);
  }
- return {correct,feedback:correct?a.explain:a.hint};
+ if(correct)return {correct,feedback:a.explain};
+ let cue;
+ if(a.kind==="pizza-sharing"){
+  cue=["Nothing has moved yet. Each slice is one quarter.","One quarter is on the plate. The top number tells us how many quarters to move.","Two quarters make half. How far is half from three quarters?",null,"Four quarters make a whole. How many pieces should stay behind?"][body.count];
+ }else if(a.kind==="sequence"){
+  const i=a.expected.findIndex((id,j)=>body.order[j]!==id);
+  cue="Look at step "+(i+1)+": "+a.items.find(x=>x.id===body.order[i]).label+". What needs to come first here?";
+ }else if(a.kind==="sort"){
+  const item=a.items.find(x=>body.placements[x.id]!==x.group);
+  cue="You placed “"+item.label+"” in “"+a.groups.find(g=>g.id===body.placements[item.id]).label+"”. Which feature decides its group?";
+ }else{
+  const c=a.controls.find(c=>body.values[c.id]!==a.expected[c.id]);
+  cue=c.label+" is "+body.values[c.id]+". Predict what will change if you "+(body.values[c.id]<a.expected[c.id]?"increase":"decrease")+" it.";
+ }
+ return {correct,feedback:cue+" "+a.hint};
 }
