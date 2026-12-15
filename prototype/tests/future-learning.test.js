@@ -223,3 +223,27 @@ test("unscoped Future reads are denied even with Future turned off",async()=>{
  assert.equal((await apiDisabled()).status,503);
  async function apiDisabled(){return serve(new Request("http://localhost/api/future/state",{headers:{"X-Demo-Profile":"oliver","X-Demo-Session":"a".repeat(32)}}));}
 });
+
+test("malformed model choice is replaced only by a reviewed same-objective item and is still checked",async()=>{
+ const {api,env}=fixture();
+ const run=env.AI.run;
+ let reviewed=false;
+ env.AI.run=async(model,options)=>{
+  const system=options.messages[0].content;
+  if(system.startsWith("Verify")){
+   const c=JSON.parse(options.messages[1].content);
+   if(c.objectiveId==="percentages"&&c.candidate.question.prompt==="What percentage is one half?")reviewed=true;
+  }
+  const result=await run(model,options);
+  if(system.startsWith("You are a professional AI tutor")){
+   const c=JSON.parse(options.messages[1].content);
+   if(c.objectiveId==="percentages"){
+    const candidate=JSON.parse(result.response);candidate.exercise={kind:"numeric",correct:50};return {response:JSON.stringify(candidate)};
+   }
+  }
+  return result;
+ };
+ const v=await api("start",{lessonId:"percentages"});
+ assert.equal(v.status,200);assert.equal(v.feedbackSource,"live-checked");
+ assert.equal(v.workspace.topic,"percentages");assert.equal(reviewed,true);
+});

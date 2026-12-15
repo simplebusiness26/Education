@@ -58,7 +58,7 @@ function validateGenerated(v,o,q){
 // Bounded model-selected activities; marks remain deterministic in the shared engine.
 function generatedActivity(v,o,stage,s){
  if(!v||typeof v!=="object"||Array.isArray(v)||Object.keys(v).sort().join(",")!=="diagram,exercise,sourceIds,text"||!safeText(v.text,600)||!Array.isArray(v.sourceIds)||!v.sourceIds.length||new Set(v.sourceIds).size!==v.sourceIds.length||!v.sourceIds.every(x=>o.sources.some(y=>y.id===x)))throw fail("INVALID_GENERATED_TURN");
- const e=v.exercise;let q;
+ const e=v.exercise&&typeof v.exercise==="object"&&!Array.isArray(v.exercise)?v.exercise:o.id==="mathematics-1"?null:{};let q;
  if(!e||typeof e!=="object")throw fail("INVALID_GENERATED_EXERCISE");
  const int=(x,a,b)=>Number.isSafeInteger(x)&&x>=a&&x<=b;
  if(o.id==="mathematics-1"){
@@ -69,8 +69,17 @@ function generatedActivity(v,o,stage,s){
    q={type:"numeric",prompt:"Complete "+e.numerator+"/"+e.denominator+" = ?/"+e.denominator*e.multiplier+". Enter the missing numerator.",answer:e.numerator*e.multiplier,tolerance:0};
   }else throw fail("INVALID_FRACTION_EXERCISE");
  }else{
-  if(e.kind!=="choice"||Object.keys(e).sort().join(",")!=="answer,kind,options,prompt"||!safeText(e.prompt,400)||!Array.isArray(e.options)||e.options.length<3||e.options.length>5||!e.options.every(x=>safeText(x,100))||new Set(e.options).size!==e.options.length||!e.options.includes(e.answer))throw fail("INVALID_GENERATED_EXERCISE");
-  q={type:"choice",prompt:e.prompt,options:[...e.options],answer:e.answer};
+  const valid=e.kind==="choice"&&Object.keys(e).sort().join(",")==="answer,kind,options,prompt"&&safeText(e.prompt,400)&&Array.isArray(e.options)&&e.options.length>=3&&e.options.length<=5&&e.options.every(x=>safeText(x,100))&&new Set(e.options).size===e.options.length&&e.options.includes(e.answer);
+  const norm=p=>p.toLowerCase().replace(/\s+/g," ").trim();
+  if(valid&&!(s.generatedSignatures||[]).includes(norm(e.prompt))){
+   q={type:"choice",prompt:e.prompt,options:[...e.options],answer:e.answer};
+  }else{
+   // Retain genuine teaching, but do not present a malformed model-generated assessment.
+   // Use only a fresh reviewed item from this approved objective, not another topic.
+   const bank=o.questions.find(x=>x.type==="choice"&&x.options.length>=3&&x.options.length<=5&&x.options.every(v=>safeText(v,100))&&!(s.generatedSignatures||[]).includes(norm(x.prompt)));
+   if(!bank)throw fail("INVALID_GENERATED_EXERCISE");
+   q={type:"choice",prompt:bank.prompt,options:[...bank.options],answer:bank.answer};
+  }
  }
  const used=s.generatedSignatures||[],sign=p=>p.toLowerCase().replace(/\s+/g," ").trim();
  let signature=sign(q.prompt);
