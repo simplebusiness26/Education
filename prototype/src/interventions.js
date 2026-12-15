@@ -8,7 +8,7 @@ const types={
  focus:["routine","Repeated redirection","Redirected to the current objective","Check the context and ask what would help"],
  help:["priority","Pupil asked for a person","Paused the demonstration","Speak with the pupil"],
  uncertain:["routine","Response needs human review","No automatic interpretation","Check evidence and context"],
- service:["priority","Teaching service interrupted","Stopped without giving credit","Verify availability before retrying"]
+ service:["priority","Teaching service interrupted","Teaching interrupted. Check saved evidence","Verify availability before retrying"]
 };
 const reasons=["Checked the work","Different support needed","Context was relevant","Incorrect link","Incorrect evidence","Discussed the method","Retry later"];
 const requireValid=x=>{if(!x)throw Error("Invalid demo control")};

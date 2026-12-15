@@ -36,7 +36,8 @@ test("changes precede generation and survive reload; rejected and unsafe request
  assert.equal(calls.at(-1).presentation.pace,"short");
  assert.equal((await api("state")).lesson.plan.format,"pictures");
  env.reject=true;
- assert.equal((await api("help",action(v,{message:"Always use audio"}))).status,409);
+ const rejected=(await api("help",action(v,{message:"Always use audio"})));
+ assert.equal(rejected.status,200);assert.equal(rejected.outcome.kind,"service");assert.equal(rejected.cue,null);
  assert.equal((await api("state")).lesson.plan.format,"pictures");
  env.reject=false;
  v=(await api("state")).lesson;

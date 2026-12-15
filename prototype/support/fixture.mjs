@@ -12,7 +12,7 @@ export function fixture({workerFlagsOnly=false,workerBindingOnly=false}={}){
   if(system.startsWith("Verify"))return {response:env.reject?"REJECT":"PASS"};
   calls.push(c);
   const i=c.usedPrompts.length+1,math=c.objectiveId==="mathematics-1";
-  return {response:JSON.stringify({text:"Fixture example "+i+". "+c.sources[0].excerpt,sourceIds:["lesson-reference"],
+  return {response:JSON.stringify({text:"Fixture example "+calls.length+". "+c.sources[0].excerpt,sourceIds:["lesson-reference"],
    diagram:math&&c.stage==="guided"?{kind:i%2?"bar":"circle",parts:4,selected:2,label:"Half"}:null,
    exercise:math?{kind:"equivalent-numerator",numerator:i,denominator:i+2,multiplier:2}:
     {kind:"choice",prompt:"Fixture "+i+" · Select the reference statement.",options:[c.sources[0].excerpt.slice(0,95),"Neither","Other"],answer:c.sources[0].excerpt.slice(0,95)}

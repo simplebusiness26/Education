@@ -33,7 +33,19 @@ export class FutureSession extends DemoOrchestration{
   Object.assign(v,{plan,settings:{general:m.defaults,subject:m.subjects[t.subject],topic:m.topics[t.id]},cue:m.cue,
    explaining:m.explaining&&m.task?.id===t.id,suggestion:recommendation(b,t),workspace:task,prior:m.prior,source:b.core.active.generatedSource,
    dueAt:b.core.evidence[t.id]?.retention?.dueAt});
-  if(task)Object.assign(v,{question:null,index:null,options:[],interaction:null,diagram:null});
+  const active=b.core.active;
+  v.opening=active.opening===true;
+  v.outcome=v.execution?.outcome;
+  v.pendingContinuation=!!active.pendingNext;
+  v.visualRevision=active.visualRevision||0;
+  if(v.pendingContinuation||v.outcome?.kind==="service"||v.outcome?.kind==="policy")v.cue=null;
+  if(v.pendingContinuation)v.workspace=null;
+  if(task||v.pendingContinuation)Object.assign(v,{question:null,index:null,options:[],interaction:null});
+  if(v.pendingContinuation||v.stage==="independent"||task?.check||!checked(v))v.diagram=null;
+  if(active.localReply&&!v.pendingContinuation&&v.stage==="guided"){
+   v.feedback=active.localReply==="Your turn"?"":active.localReply;v.feedbackSource="local";v.diagram=null;
+   v.cue=m.cue;v.outcome={kind:"local",code:"activity"};
+  }
   if(v.complete)v.feedback="Lesson complete. You showed "+t.title.toLowerCase()+" independently. "+t.fact;
   return v;
  }
@@ -44,8 +56,12 @@ export class FutureSession extends DemoOrchestration{
    prepare(b,t,this.clock());
    if(b.archived[id])memory(b).task=null;
   }
+  const fresh=b.activeKey!==id&&!b.archived[id];
   const v=await super.start(b,id,mode);
-  if(!v.human)await this.persist(b);
+  if(!v.human){
+   if(fresh&&v.stage==="guided")b.core.active.opening=v.opening=true;
+   await this.persist(b);
+  }
   return v;
  }
  async local(b){
@@ -58,16 +74,26 @@ export class FutureSession extends DemoOrchestration{
   const m=memory(b),a=b.core.active,t=topics[a.objectiveId],now=this.clock(),prev=structuredClone(m);
   if(a.stage==="awaiting-teacher")fail("WELFARE_REVIEW_REQUIRED");
   if(a.stage==="completed"||a.stage==="paused"&&path!=="resume"&&path!=="help")fail("LESSON_PAUSED");
+  if(path==="help"&&body.message==="I’m ready"&&a.opening&&a.stage==="guided"){
+   exact(body,"sessionId revision message");
+   a.opening=false;a.localReply="Thanks. Let’s build on what you know.";m.cue=null;
+   return this.local(b);
+  }
+  delete a.localReply;
+  if(a.pendingNext&&["answer","workspace"].includes(path))fail("CONTINUATION_REQUIRED");
   if(path==="workspace"){
+   a.opening=false;
    exact(body,"sessionId revision action");
    if(!m.task||a.stage!=="guided")fail("INVALID_ACTIVITY");
    const issue=markWorkspace(b,body.action,now);
+   a.localReply="Your turn";
    if(issue)this.notify(b,issue,m.task.wrong,m.cue);
    m.redirects=0;
    return this.local(b);
   }
   if(path==="answer"){
-   exact(body,"sessionId revision index choice");
+   exact(body,"sessionId revision index choice"+(body.deferContinuation===true?" deferContinuation":""));
+   a.opening=false;
    if(m.task||body.index!==a.questionId||typeof body.choice!=="string")fail("INVALID_ANSWER");
    const q=a.generatedQuestion,independent=a.stage==="independent",delayed=independent&&prior(b,t.id,now)==="due";
    if(q.interaction){
@@ -86,7 +112,7 @@ export class FutureSession extends DemoOrchestration{
     m.task={id:t.id,bridge:"",wrong:0,round:n,check:false};
    }
   }else if(path==="help"){
-   exact(body,"sessionId revision message");
+   exact(body,"sessionId revision message"+(body.retainQuestion===true?" retainQuestion":""));
    const msg=body.message;
    if(typeof msg!=="string"||!msg.trim()||msg.length>300)fail("INVALID_COMMAND");
    if(a.stage!=="paused"&&/^(?:please )?(?:(?:i need |take |can i (?:have|take) )?(?:a )?break|pause|(?:can i |could i |i want to )?(?:speak to|talk to|ask|see|i need) (?:a |my |the )?(?:teacher|human|adult)|human help)(?: please)?[.!?]?$/i.test(msg.trim())){
@@ -101,19 +127,18 @@ export class FutureSession extends DemoOrchestration{
     const r=await super.action(b,path,body);
     if(!checked(r)){
      b.learning=prev;
-     if(r.welfarePause)prev.cue=null;
-     else if(r.feedback.startsWith("Return to")){
+     prev.cue=null;
+     if(r.execution?.outcome?.code==="off-topic"){
       const threshold=Number(this.env.FUTURE_REDIRECT_LIMIT);
       if(++prev.redirects>=(Number.isInteger(threshold)&&threshold>=2&&threshold<=8?threshold:3))
        this.notify(b,"focus",prev.redirects);
-     }else if(r.feedback.startsWith("I cannot")){
-      const interrupted=r.execution?.calls?.some(x=>/error|fail|unavailable|quota/i.test(x.result));
-      this.notify(b,interrupted?"service":"uncertain");
-     }
+      }else if(r.execution?.outcome?.kind==="service")this.notify(b,"service");
     }else{
+     b.core.active.opening=false;
+     if(note&&/pizza|chocolate|number line|circle|bar|reset/i.test(msg))b.core.active.visualRevision=b.core.revision;
      m.explaining=true;m.cue=note;m.redirects=0;
      if(m.task?.check){m.task.check=false;m.task.round++}
-     if(!m.task&&/picture|diagram|visual|interactive|confused|understand/i.test(msg))
+     if(!m.task&&!body.retainQuestion&&/picture|diagram|visual|interactive|confused|understand|chocolate|pizza/i.test(msg))
       m.task={id:t.id,bridge:"",wrong:0,round:0,check:false};
     }
    }
@@ -123,6 +148,7 @@ export class FutureSession extends DemoOrchestration{
    if(path==="resume"&&m.teacherPause)fail("LESSON_PAUSED");
    await super.action(b,path,body);
   }
+  if(path!=="help"&&b.core.lastFeedback?.outcome?.kind==="service")this.notify(b,"service");
   await this.persist(b);
   return this.display(b);
  }
