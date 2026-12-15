@@ -1,3 +1,28 @@
+# Current handover — one-pupil investor demonstration
+
+## Public demonstration update
+Founder requested removal of the access key. The current release uses direct public entry, no login, a separate shared synthetic learning record (previous private state preserved), the existing shared daily AI cap and a cross-origin write check. Anyone with the URL can alter/reset the public record. No personal data or real children. Nine mock-runtime checks passed; live deployment is not verified. ClipMine direct-release trigger commit: e3907e58ceee6e2632bc0ca975fc9e01dfea334b. Older access-key setup instructions below are superseded for this public demo.
+
+## Status
+Initial implementation is committed under `prototype/` on `development/infrastructure`. This is the first investor-demo iteration, not a deployed or investor-ready system. No real pupils, hardware purchases or paid services. Founder/infrastructure team owns end-to-end validation before the design collaborator starts.
+
+## Implemented
+- One adult-operated pupil account, access-key-protected API, durable state, 20 school days / 100 periods, 14 subject areas and annual curriculum overview.
+- 56 introductory weekly topics, with PE marked human-led; mathematics variants, basic English/science checks, deterministic marking, guided and independent checks, prior evidence and revision.
+- Working source for GPT-OSS 20B generated hints, separate academic review and Llama Guard safety classification, explicit fallback and 12-call daily cap. Live inference is disabled by default pending hard £0 plan confirmation.
+- Basic focus/academic integrity rules, demonstration-only welfare pause and local-device read-aloud where available.
+- Browser UI, Worker configuration, automated Node test file and deployment runbook.
+
+## Verification and limitations
+19 checks passed using exact repository source in a V8 harness with mocked storage, HTTP and AI. Not a live Worker, real model call, browser rendering or production safety test. Node test file added; npm test was not run because repository cloning/network was unavailable. No Oak resource import, no full month of hour-long content, no full speech recognition/handwriting or independent educational validation. The annual curriculum is an illustrative KS3 sequence; the first month is introductory material. Source-only, no live URL.
+
+## Next actions
+1. Make repo private and invite collaborator; no sensitive source or real data in public repo.
+2. Deploy using authenticated Cloudflare bridge, root `prototype`, unique secret `DEMO_ACCESS_KEY`; see [prototype README](../prototype/README.md). No bridge tool available in this session. Confirm hard £0 plan and remaining free quota before enabling live AI.
+3. Verify real inference and fail-closed fallback, persistent records and browser flow on desktop/mobile. Expand lesson content and demonstration depth as needed. No claims of school-readiness.
+4. Only then hand off working prototype to collaborator for visual design and investor presentation.
+
+## Previous project context
 # Current handover — 2026-12-14
 
 Status: documentation baseline established; no application, deployment, school trial, hardware purchase, real pupil data or completed validation. Repository initially public. Founder/infrastructure agent goes first; design collaborator waits for explicit working prototype handover.
