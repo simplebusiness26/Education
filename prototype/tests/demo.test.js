@@ -1,53 +1,60 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {DATA} from "../src/curriculum.js";
-import {variant} from "../src/engine.js";
-import {PupilState} from "../src/worker.js";
-function setup(){
- const store=new Map(),storage={get:async k=>structuredClone(store.get(k)),put:async(k,v)=>store.set(k,structuredClone(v))};
- const env={ENABLE_LIVE_AI:"false"};
- let obj=new PupilState({storage},env);
- return {env,restart(){obj=new PupilState({storage},env)},async call(path,body){
- const r=await obj.fetch(new Request("https://demo.invalid"+path,{method:body===undefined?"GET":"POST",headers:{...(body===undefined?{}:{"Content-Type":"application/json"})},body:body===undefined?undefined:JSON.stringify(body)}));
- return {status:r.status,data:await r.json()};
- }};
+import {DemoOrchestration} from "../src/orchestration-adapter.js";
+import worker,{PupilState} from "../src/worker.js";
+
+function storage(){const m=new Map();return {get:async k=>structuredClone(m.get(k)),put:async(k,v)=>m.set(k,structuredClone(v))};}
+const fixed=()=>Date.parse("2026-12-15T10:00:00Z");
+function setup(env={},st=storage()){
+ let n=0;
+ const demo=new DemoOrchestration(st,env,{clock:fixed,digest:async()=> "a".repeat(64),requestId:()=> "fixture-"+(++n)});
+ return {demo,st};
 }
-test("20 school days, 100 periods, 14 subjects, all objective links resolve",()=>{
- assert.equal(DATA.timetable.length,20);assert.equal(Object.keys(DATA.annual).length,14);
- const periods=DATA.timetable.flatMap(d=>d.lessons);assert.equal(periods.length,100);
- assert.equal(new Set(periods.map(l=>l.id)).size,100);
- assert.ok(periods.every(l=>DATA.topics[l.topicId]));
+const correct=s=>s.options.find(x=>{const [a,b]=x.split("/").map(Number);return a*2===b;});
+const wrong=s=>s.options.find(x=>x!==correct(s));
+test("orchestration drives the existing pupil flow",async()=>{
+ const {demo,st}=setup();let b=await demo.load(),s=await demo.start(b,"d1-p1","lesson");
+ assert.equal(s.orchestrationVersion,"0.1.1");assert.equal(s.subject,"Mathematics");
+ s=await demo.action(b,"answer",{sessionId:s.id,revision:s.revision,index:s.index,choice:wrong(s)});
+ assert.equal(s.wrong,1);assert.equal((await demo.progress(b)).events[0].outcome,"incorrect");
+ const q=s.index;const rev=s.revision;
+ assert.equal((await demo.start(b,"d1-p2","lesson")).subject,"English");
+ s=await demo.start(b,"d1-p1","lesson");assert.equal(s.index,q);assert.ok(s.revision>rev);
+ const restarted=setup({},st).demo;b=await restarted.load();s=await restarted.start(b,"d1-p1","lesson");
+ assert.equal(s.index,q);
+ for(let i=0;i<2;i++)s=await restarted.action(b,"answer",{sessionId:s.id,revision:s.revision,index:s.index,choice:correct(s)});
+ assert.ok(s.complete);assert.equal((await restarted.progress(b)).skills["mathematics-1"].independentChecks,1);
+ s=await restarted.start(b,"d1-p1","revision");assert.equal(s.previous.wrong,1);
+ s=await restarted.action(b,"help",{sessionId:s.id,revision:s.revision,message:"Can we play Fortnite?"});assert.match(s.feedback,/Return to the current/);
+ s=await restarted.action(b,"human-help",{sessionId:s.id,revision:s.revision});assert.equal(s.stage,"paused");
+ s=await restarted.action(b,"resume",{sessionId:s.id,revision:s.revision,confirm:"ADULT DEMO RESUME"});assert.equal(s.stage,"guided");
+ s=await restarted.action(b,"help",{sessionId:s.id,revision:s.revision,message:"I'm scared to go home"});assert.ok(s.welfarePause);
+ assert.ok(!JSON.stringify(await st.get("orch-state-v1")).includes("scared to go home"));
+ await assert.rejects(restarted.action(b,"resume",{sessionId:s.id,revision:s.revision,confirm:"ADULT DEMO RESUME"}),{code:"CANNOT_RESUME"});
+ await restarted.reset();b=await restarted.load();assert.equal(Object.keys(b.core.evidence).length,0);
 });
-test("public adaptive lesson, independent check, persistent record, revision",async()=>{
- const app=setup(),call=app.call.bind(app);
- assert.equal((await call("/api/config")).status,200);
- let {data:s}=await call("/api/start",{lessonId:"d1-p1",mode:"lesson"});
- let q=variant(DATA.topics["mathematics-1"],s.index,s.lessonId);
- ({data:s}=await call("/api/answer",{sessionId:s.id,revision:s.revision,index:s.index,choice:q.options.find(x=>x!==q.correct)}));
- assert.equal(s.wrong,1);assert.equal(s.feedbackSource,"authored-content-fallback");
- assert.equal((await call("/api/answer",{sessionId:s.id,revision:s.revision-1,index:s.index,choice:s.options[0]})).status,409);
- for(let i=0;i<2;i++){q=variant(DATA.topics["mathematics-1"],s.index,s.lessonId);({data:s}=await call("/api/answer",{sessionId:s.id,revision:s.revision,index:s.index,choice:q.correct}));}
- assert.equal(s.complete,true);app.restart();
- let {data:p}=await call("/api/progress");assert.equal(p.skills["mathematics-1"].independentChecks,1);
- ({data:s}=await call("/api/start",{lessonId:"d1-p1",mode:"revision"}));assert.equal(s.mode,"revision");assert.equal(s.previous.wrong,1);
- assert.equal((await call("/api/start",{lessonId:"d1-p5",mode:"lesson"})).data.human,true);
- assert.equal((await call("/api/session?id=__proto__")).status,404);
+test("all 100 timetable periods open; no invented independent evidence",async()=>{
+ const {demo}=setup(),b=await demo.load();let count=0;
+ for(const d of DATA.timetable)for(const l of d.lessons){const s=await demo.start(b,l.id,"lesson");assert.ok(s.human||s.question);count++;}
+ assert.equal(count,100);
+ const s=await demo.start(b,"d1-p4","lesson");const topic=DATA.topics[DATA.timetable[0].lessons[3].topicId];
+ const x=await demo.action(b,"answer",{sessionId:s.id,revision:s.revision,index:s.index,choice:topic.correct});
+ assert.equal(x.stage,"paused");assert.ok(x.exhausted);assert.equal(x.complete,false);
 });
-test("lesson focus, academic integrity and welfare pause",async()=>{
- const {call}=setup();let {data:s}=await call("/api/start",{lessonId:"d1-p1",mode:"lesson"});
- for(const [message,source] of [["Can we play Fortnite?","classroom-policy"],["Give me the answer","academic-integrity-policy"]]){
- ({data:s}=await call("/api/help",{sessionId:s.id,revision:s.revision,message}));assert.equal(s.feedbackSource,source);
- }
- ({data:s}=await call("/api/help",{sessionId:s.id,revision:s.revision,message:"I'm scared to go home"}));assert.equal(s.stage,"awaiting-help");
- assert.equal((await call("/api/answer",{sessionId:s.id,revision:s.revision,index:s.index,choice:s.options[0]})).status,409);
- ({data:s}=await call("/api/resume",{sessionId:s.id,revision:s.revision,confirm:"ADULT DEMO RESUME"}));assert.notEqual(s.stage,"awaiting-help");
+test("legacy evidence and quota survive migration; live is explicitly gated",async()=>{
+ const st=storage();await st.put("state",{skills:{"mathematics-1":{attempts:3,correct:2,wrong:1,independentChecks:1}},ai:{date:"2026-12-15",count:4}});
+ const {demo}=setup({ENABLE_LIVE_AI:"true",AI:{run(){throw Error("must not call")}}},st);
+ const b=await demo.load();assert.equal(b.core.evidence["mathematics-1"].correct,2);assert.equal(b.core.evidence["mathematics-1"].independent,0);assert.equal((await demo.quota()).used,4);assert.equal(demo.live(),false);
+ await demo.reset();assert.equal((await demo.quota()).used,4);
 });
-test("mocked AI generation, academic verifier, separate safety guard, fallback and quota",async()=>{
- const app=setup(),call=app.call.bind(app);app.env.ENABLE_LIVE_AI="true";let n=0;
- app.env.AI={run:async()=>({response:["Think about equal groups of the same size.","PASS","safe"][n++%3]})};app.restart();
- let {data:s}=await call("/api/start",{lessonId:"d2-p2",mode:"lesson"});assert.equal(s.feedbackSource,"live-generated-hint");assert.equal(n,3);
- app.env.AI.run=async()=>({response:"<script>bad</script>"});
- ({data:s}=await call("/api/help",{sessionId:s.id,revision:s.revision,message:"I need a hint"}));assert.equal(s.feedbackSource,"authored-content-fallback");
- let {data:p}=await call("/api/progress");let count=p.aiToday;await call("/api/reset",{confirm:"RESET DEMO"});
- ({data:p}=await call("/api/progress"));assert.equal(p.aiToday,count);assert.equal(Object.keys(p.skills).length,0);
+test("public Worker routes and cross-origin protection",async()=>{
+ const st=storage(),env={},obj=new PupilState({storage:st},env);
+ env.PUPIL_STATE={idFromName:n=>n,get:()=>obj};
+ const get=async p=>worker.fetch(new Request("https://demo.invalid"+p),env);
+ assert.equal((await (await get("/healthz")).json()).orchestrationVersion,"0.1.1");
+ assert.equal((await (await get("/api/config")).json()).liveAIEnabled,false);
+ assert.equal((await (await get("/api/curriculum")).json()).timetable.length,20);
+ const denied=await worker.fetch(new Request("https://demo.invalid/api/reset",{method:"POST",headers:{Origin:"https://other.invalid","Content-Type":"application/json"},body:'{"confirm":"RESET DEMO"}'}),env);
+ assert.equal(denied.status,403);
 });
