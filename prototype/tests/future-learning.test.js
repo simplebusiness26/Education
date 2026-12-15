@@ -145,3 +145,16 @@ test("GPT-OSS uses ordinary messages and accepts only a candidate for existing v
  assert.equal(denied.status,409);assert.equal(denied.stage,"academic-verification");
  assert.equal((await api("state")).lesson,null);
 });
+
+test("the live ingress flag governs Future even when DO configuration is stale",async()=>{
+ const {api,serve,env,calls}=fixture({workerFlagsOnly:true});
+ assert.equal((await api("status")).enabled,true);
+ assert.equal((await api("start",{lessonId:"d1-p1"})).feedbackSource,"live-checked");
+ assert.equal(calls.length,1);
+ env.ENABLE_FUTURE_AI="false";
+ const x=await serve(new Request("http://localhost/api/future/start",{method:"POST",headers:{
+  "Content-Type":"application/json","X-Demo-Profile":"oliver","X-Demo-Session":"c".repeat(32),
+  "X-Astra-Internal-Future":env.FUTURE_VERIFIED_DAY+":80:true"
+ },body:JSON.stringify({lessonId:"d1-p1"})}));
+ assert.equal(x.status,503);assert.equal(calls.length,1);
+});

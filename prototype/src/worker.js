@@ -9,17 +9,25 @@ const headers={"Content-Type":"application/json; charset=utf-8","Cache-Control":
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers});
 const bad=(error,status=400)=>json({error},status);
 const futureEnabled=env=>env.ENABLE_FUTURE_AI==="true"&&env.DEMO_FREE_PLAN_VERIFIED==="true"&&env.FUTURE_VERIFIED_DAY===new Date().toISOString().slice(0,10)&&typeof env.AI?.run==="function"&&Number.isInteger(Number(env.FUTURE_DAILY_UNITS))&&Number(env.FUTURE_DAILY_UNITS)>=12&&Number(env.FUTURE_DAILY_UNITS)<=80;
+// The ingress Worker stamps activation from its live bindings after removing any caller copy.
+const FUTURE_ADMISSION="X-Astra-Internal-Future";
+const futureStatus=enabled=>json({enabled,practice:Object.values(practice).map(({id,title,subject})=>({id,title,subject}))});
+function routedFutureEnv(req,env){
+ const grant=req.headers.get(FUTURE_ADMISSION)?.match(/^(\d{4}-\d{2}-\d{2}):(\d{2}):(true|false)$/);
+ return {...env,AI:env.AI,ENABLE_FUTURE_AI:grant?"true":"false",DEMO_FREE_PLAN_VERIFIED:grant?"true":"false",
+  FUTURE_VERIFIED_DAY:grant?.[1]||"",FUTURE_DAILY_UNITS:grant?.[2]||"",ENABLE_FUTURE_ADVANCED_AI:grant?.[3]||"false"};
+}
 export class PupilState {
  constructor(ctx,env){this.ctx=ctx;this.env=env;this.queue=Promise.resolve();this.demo=new DemoOrchestration(ctx.storage,env);}
  fetch(req){const next=this.queue.then(()=>this.handle(req));this.queue=next.catch(()=>{});return next;}
  async handle(req){
   const u=new URL(req.url),path=u.pathname,method=req.method;
   if(path==="/api/tutor/profiles"&&method==="GET")return json(publicProfiles());
-  if(path==="/api/future/status"&&method==="GET")return json({enabled:futureEnabled(this.env),practice:Object.values(practice).map(({id,title,subject})=>({id,title,subject}))});
   if(path.startsWith("/api/future/")){
+   const futureEnv=routedFutureEnv(req,this.env);
    const session=req.headers.get("X-Demo-Session"),profile=getProfile(req.headers.get("X-Demo-Profile"));
    if(!profile||!/^[a-f0-9]{32}$/.test(session||""))return bad("Select a synthetic pupil.",403);
-   const future=new ReviewedSession(this.ctx.storage,this.env,session,profile);
+   const future=new ReviewedSession(this.ctx.storage,futureEnv,session,profile);
    if(path==="/api/future/teacher"){
     if(u.search||req.headers.get("X-Demo-View")!=="teacher-v1"||req.headers.get("Origin")&&req.headers.get("Origin")!==u.origin)return bad("Scoped demo only",403);
     const b=await future.load();
@@ -29,9 +37,9 @@ export class PupilState {
      if(raw.length>512)return bad("Invalid control",413);
      try{await future.control(b,JSON.parse(raw))}catch{return bad("No change. Refresh and check the selected action.",409)}
     }else if(method!=="GET")return bad("Unknown method",405);
-    return json({...future.report(b),enabled:futureEnabled(this.env)});
+    return json({...future.report(b),enabled:futureEnabled(futureEnv)});
    }
-   if(!futureEnabled(this.env))return bad("Future teaching is currently unavailable. Classic remains available.",503);
+   if(!futureEnabled(futureEnv))return bad("Future teaching is currently unavailable. Classic remains available.",503);
    let requested;
    if(!future.live())return bad("Live Future teaching is not enabled.",503);
    try{
@@ -82,9 +90,14 @@ export class PupilState {
 export default {async fetch(request,env){
  const url=new URL(request.url);
  if(url.pathname==="/healthz")return json({status:"ok",prototype:true,publicDemo:true,tutorVersion:TUTOR_VERSION,revision:env.ASTRA_REVISION||"local",orchestrationVersion:VERSION,futureEnabled:futureEnabled(env),liveAIEnabled:env.ENABLE_LIVE_AI==="true"&&env.DEMO_FREE_PLAN_VERIFIED==="true"&&typeof env.AI?.run==="function"});
+ if(url.pathname==="/api/future/status"&&request.method==="GET")return futureStatus(futureEnabled(env));
  if(url.pathname.startsWith("/api/")){
   if(request.method==="POST"&&request.headers.get("Origin")&&request.headers.get("Origin")!==url.origin)return bad("Cross-origin write denied",403);
-  return env.PUPIL_STATE.get(env.PUPIL_STATE.idFromName("public-investor-demo-v2")).fetch(request);
+  const target=env.PUPIL_STATE.get(env.PUPIL_STATE.idFromName("public-investor-demo-v2"));
+  if(!url.pathname.startsWith("/api/future/"))return target.fetch(request);
+  const routed=new Headers(request.headers);routed.delete(FUTURE_ADMISSION);
+  if(futureEnabled(env))routed.set(FUTURE_ADMISSION,[env.FUTURE_VERIFIED_DAY,env.FUTURE_DAILY_UNITS,env.ENABLE_FUTURE_ADVANCED_AI==="true"].join(":"));
+  return target.fetch(new Request(request,{headers:routed}));
  }
  return env.ASSETS.fetch(request);
 }};
