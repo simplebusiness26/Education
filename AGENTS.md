@@ -3,7 +3,7 @@
 Read README and every file in docs before changing code. This repository is the shared truth, not individual chat histories. If specifications conflict, record the conflict in docs/DECISIONS.md and obtain founder agreement before changing a settled product requirement. Do not silently reinterpret the scope.
 
 ## Immediate milestone (founder-approved)
-Read docs/INVESTOR-PROTOTYPE.md first for the current build scope. One fictional pupil, full Year 7 curriculum overview, four teaching weeks, genuine interactive instruction and persistent progress. No simulated school, 180 accounts, load testing or commercial integrations in this milestone. Full production specifications remain future targets. This scope supersedes earlier prototype counts.
+Read the canonical main versions of docs/PERSONALISED-TUTOR.md and docs/INVESTOR-PROTOTYPE.md first. Four synthetic Year 7 pupil profiles, full-year curriculum overview, four teaching weeks, isolated persistent progress, pupil preferences and a teacher-led conversational experience. Main's approved 2026-12-15 scope supersedes old one-pupil instructions on every branch. No simulated school, 180 accounts, load testing or commercial integrations in this milestone. Full production specifications remain future targets. This scope supersedes earlier prototype counts.
 
 ## Ownership and sequence
 1. Founder + infrastructure AI own the initial functional prototype: application shell, API, data, AI routing, lesson controller, security, tests and deployment. Work on development/infrastructure; use feature branches when needed.
