@@ -14,11 +14,12 @@ export function preferences(b,t){
 export function change(b,t,message,profile){
  const m=memory(b);
  // A negated alternative should not get saved as a second preference.
- let s=norm(message.trim());
+ let s=norm(message.trim()).replace(/^(?:i )?(?:don't|do not) (?:understand|get it)\b[^.!?;]*[.!?;,]\s*/,"");
+ const explicitSave=/\b(remember|always|prefer|save|default|from now on)\b/.test(s);
  const correction=s.match(/(?:instead of|rather than) (.+)$/);
  if(correction)s=s.slice(0,correction.index)+"instead";
  if(/^(?:no|actually)[, ]/.test(s))s="instead "+s;
- if(/\b(?:don't|do not|never|hate|dislike|not)\b/.test(s)&&!s.includes("instead"))return null;
+ if(/\b(?:don't|do not|never|hate|dislike|not)\b/.test(s)&&!correction)return null;
  const subject=subjects.find(x=>s.includes(norm(x)))||t.subject;
  const topic=/for fractions/.test(s)?DATA.topics["mathematics-1"]:Object.values(DATA.topics).find(x=>s.includes(norm(x.title)))||t;
  const scope=/every subject|all subjects|everywhere|in general|my default/.test(s)?"defaults":
@@ -45,11 +46,15 @@ export function change(b,t,message,profile){
  if(/number line|circle|\bbars?\b/.test(s))patch.shape=s.includes("number line")?"number-line":s.includes("circle")?"circle":"bar";
  let setting={scope,key,patch};
  if(!Object.keys(patch).length){
-  if(m.pending&&/^(yes[, ]+)?(remember|save)( it| that| this)?[.!]?$/.test(s))setting=m.pending;
+  const confirm=s.match(/^(?:yes[, ]+)?(?:remember|save)(?: it| that| this)?(?: (?:for|in) (.+?))?[.!]?$/);
+  if(m.pending&&confirm){
+   if(confirm[1]&&!subjects.some(x=>norm(x)===confirm[1]))return null;
+   setting=confirm[1]?{...m.pending,scope:"subjects",key:subject}:m.pending;
+  }
   else return null;
  }
  const temporary=/just (for )?(now|today|this)|this lesson|this time|temporar/.test(s);
- const save=!temporary&&/\b(remember|always|prefer|save|default|from now on|instead)\b/.test(s);
+ const save=!temporary&&explicitSave;
  if(!save){
   Object.assign(m.temporary,patch);m.pending=temporary?null:setting;
   return temporary?"Just for this lesson.":"I’ll try that now. Say “remember that” to keep it.";

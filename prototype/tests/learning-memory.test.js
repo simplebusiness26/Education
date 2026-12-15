@@ -36,3 +36,18 @@ test("assistance and immediate success cannot imply retained effectiveness",()=>
  recordAttempt(b,maths,{correct:false,independent:true,assisted:false,delayed:true},90000000);
  assert.match(recommendation(b,maths),/4 of 5/);
 });
+
+test("casual help stays temporary until a pupil explicitly saves it",()=>{
+ const b={preferences:{format:"worked",pace:"structured"},core:{revision:7}};
+ change(b,maths,"Always use audio in maths",p);
+ for(const msg of ["Use pictures instead","I don't understand. Please use pictures"]){
+  assert.match(change(b,history,msg,p),/try that now/);
+  assert.equal(preferences(b,history).format,"pictures");
+  assert.equal(memory(b).subjects.History?.format,undefined);
+ }
+ assert.equal(change(b,history,"Don't use pictures instead",p),null);
+ assert.equal(change(b,history,"Remember that for History",p),"Saved for History.");
+ const restored=structuredClone(b);
+ assert.equal(preferences(restored,history).format,"pictures");
+ assert.equal(preferences(restored,maths).format,"spoken");
+});
