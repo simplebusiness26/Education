@@ -6,11 +6,15 @@ Shared product and engineering source of truth. England, Year 7 first, expanding
 
 **Delivery order:** founder/infrastructure AI builds a functional synthetic-data prototype first. Design collaborator and their AI redesign the working frontend after an explicit handover. Both use this repository; do not independently invent incompatible backends or product requirements.
 
+## Product experience
+Astra Learn is a curriculum-led conversational AI tutor, not an online homework assignment system. It teaches first, explains concepts through text, speech, diagrams and guided activities where supported, answers educational questions, checks understanding and changes its approach according to each pupil's prior knowledge, individual accessibility adjustments, presentation preferences and actual learning evidence. It preserves academic challenge and common curriculum objectives, with qualified teacher oversight. It uses shared models and independent pupil memory; no separate model per child or fixed learning-style categories.
+
 ## Immediate milestone
-One fictional Year 7 pupil, a full-year curriculum overview and four weeks of working timetable-linked lessons, for adult investor demonstrations. No 180-pupil simulation or dedicated hardware now. [Investor prototype scope](docs/INVESTOR-PROTOTYPE.md) governs this stage.
+Four synthetic Year 7 pupil profiles for adult investor demonstrations: Oliver (no identified additional support needs), Amelia (dyslexia), Jacob (ADHD) and Sophie (autism). Each has distinct illustrative KS2 SATs scores, item-level academic evidence, preferences, adjustments and isolated learning records. Select a profile without an access key, read its educational briefing, then enter the same curriculum and four-week timetable through a conversational tutor that adapts its explanations and tasks. The full annual curriculum map remains. No virtual school, 180-pupil simulation or dedicated hardware now. [Personalised tutor specification](docs/PERSONALISED-TUTOR.md) defines the revised experience; [investor prototype scope](docs/INVESTOR-PROTOTYPE.md) defines the wider constraints.
 
 ## Read before working
 - [AGENTS.md](AGENTS.md): mandatory collaboration instructions.
+- [Four-pupil personalised tutor](docs/PERSONALISED-TUTOR.md): required comparative profiles, teaching interaction and acceptance tests.
 - [Investor prototype](docs/INVESTOR-PROTOTYPE.md): approved immediate scope and walkthrough.
 - [Product specification](docs/MASTER-SPECIFICATION.md): agreed end-state, pupil experience and requirements.
 - [Architecture](docs/ARCHITECTURE.md): models, infrastructure and why.
