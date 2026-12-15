@@ -1,6 +1,6 @@
 // Test-only model transport. Never imported by the Worker or served as a public asset.
 import worker,{PupilState} from "../src/worker.js";
-export function fixture({workerFlagsOnly=false}={}){
+export function fixture({workerFlagsOnly=false,workerBindingOnly=false}={}){
  const data=new Map(),calls=[];
  const storage={get:async k=>structuredClone(data.get(k)),put:async(k,v)=>data.set(k,structuredClone(v))};
  const env={ENABLE_FUTURE_AI:"true",DEMO_FREE_PLAN_VERIFIED:"true",FUTURE_DAILY_UNITS:"80",FUTURE_VERIFIED_DAY:new Date().toISOString().slice(0,10),
@@ -18,7 +18,7 @@ export function fixture({workerFlagsOnly=false}={}){
     {kind:"choice",prompt:"Fixture "+i+" · Select the reference statement.",options:[c.sources[0].excerpt.slice(0,95),"Neither","Other"],answer:c.sources[0].excerpt.slice(0,95)}
   })};
  }}};
- const obj=new PupilState({storage},workerFlagsOnly?{...env,ENABLE_FUTURE_AI:"false",FUTURE_VERIFIED_DAY:""}:env);
+ const obj=new PupilState({storage},workerFlagsOnly||workerBindingOnly?{...env,...(workerFlagsOnly?{ENABLE_FUTURE_AI:"false",FUTURE_VERIFIED_DAY:""}:{}),...(workerBindingOnly?{AI:null}:{})}:env);
  env.PUPIL_STATE={idFromName:x=>x,get:()=>obj};
  const serve=req=>worker.fetch(req,env);
  const api=async(path,body,profile="oliver",session="a".repeat(32))=>{

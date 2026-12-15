@@ -158,3 +158,9 @@ test("the live ingress flag governs Future even when DO configuration is stale",
  },body:JSON.stringify({lessonId:"d1-p1"})}));
  assert.equal(x.status,503);assert.equal(calls.length,1);
 });
+
+test("the private lesson route uses the bounded ingress AI binding when object AI is absent",async()=>{
+ const {api,calls}=fixture({workerFlagsOnly:true,workerBindingOnly:true});
+ const v=await api("start",{lessonId:"d1-p1"});
+ assert.equal(v.status,200);assert.equal(v.feedbackSource,"live-checked");assert.equal(calls.length,1);
+});
