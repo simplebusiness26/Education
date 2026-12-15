@@ -75,3 +75,6 @@ Copy this structure for every new entry; append below existing entries.
 ### 2026-12-15 — Jamie Astra interactive teaching assignment
 - Founder authorised task handoff; main docs/JAMIE-ASTRA-TASK.md contains full implementation and acceptance requirements, linked in README. Jamie's Astra should branch from latest development/national-engine and coordinate API changes and test evidence with Dot. No application files modified in this handoff.
 - Jamie verified write permission on Education, none on ClipMine. Added docs/JAMIE-DEPLOYMENT.md and docs/JAMIE-RELEASE-REQUEST.json for scoped release requests. Automatic relay creation refused at five active scheduled tasks; no existing automation changed. Until enabled, founder-side ChatGPT/Dot handles the bridge and verifies the live revision. No credentials shared and no deployment submitted in this handoff.
+
+### 2026-12-15 — Jamie interactive teaching
+Created development/jamie-interactive-teaching from development/national-engine. Plan guided workspace demonstrations, action-specific coaching and isolated resume with browser and regression tests, then PR for Dot. Live /healthz observed 98d14456f86ea9885bbda81d349549612d966b5d, live AI off. No deployment.
