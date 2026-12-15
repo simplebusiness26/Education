@@ -4,7 +4,7 @@ import {createOrchestrator,initialState,VERSION} from "../../orchestration/src/c
 import {createCloudflareProviders} from "../../orchestration/src/cloudflare.mjs";
 import {markAssessment,updateRetention} from "../../orchestration/src/assessment.mjs";
 import {createAdmission} from "../../orchestration/src/resources.mjs";
-import {baseline,teachingPlan,explanation,tutorQuestionIntent} from "./profiles.js";
+import {baseline,teachingPlan,explanation,tutorQuestionIntent,preferenceIntent} from "./profiles.js";
 
 export const LIMIT=12;
 const SCHOOL="demo-school",PUPIL="demo-pupil";
@@ -74,9 +74,9 @@ export class DemoOrchestration{
   return {core,activeKey:null,archived:{},events:[],migrated:true,...(this.profile?{preferences:{...this.profile.preferences},threads:{},threadOrder:[]}: {})};
  }
  async quota(){const d=new Date(this.clock()).toISOString().slice(0,10);const q=await this.storage.get("orch-quota-v1");const legacy=await this.storage.get("state");const used=Math.max(q?.day===d?q.used:0,legacy?.ai?.date===d?legacy.ai.count||0:0);return {day:d,used,reservations:q?.day===d?q.reservations||[]:[]};}
- live(){return (this.generative?this.env.ENABLE_FUTURE_AI==="true":this.env.ENABLE_LIVE_AI==="true")&&this.env.DEMO_FREE_PLAN_VERIFIED==="true"&&typeof this.env.AI?.run==="function";}
+ live(){return (this.generative?this.env.ENABLE_FUTURE_AI==="true"&&this.env.FUTURE_VERIFIED_DAY===new Date(this.clock()).toISOString().slice(0,10):this.env.ENABLE_LIVE_AI==="true")&&this.env.DEMO_FREE_PLAN_VERIFIED==="true"&&typeof this.env.AI?.run==="function";}
  async run(bundle,action,fields={},role="pupil"){
-  const configured=Number(this.env.FUTURE_DAILY_UNITS);const limit=this.generative&&Number.isInteger(configured)&&configured>=LIMIT&&configured<=100?configured:LIMIT;
+  const configured=Number(this.env.FUTURE_DAILY_UNITS);const limit=this.generative&&Number.isInteger(configured)&&configured>=LIMIT&&configured<=80?configured:LIMIT;
   const storage=this.storage,live=this.live(),advanced=live&&(this.generative?this.env.ENABLE_FUTURE_ADVANCED_AI==="true":this.env.ENABLE_ADVANCED_AI==="true");
   const personal=this.profile,preferences=bundle.preferences||personal?.preferences;
   const presentation=(topicId,e)=>teachingPlan(personal,preferences,topicId,e?.source==="synthetic-entry-diagnostic"?undefined:e);
@@ -89,14 +89,14 @@ export class DemoOrchestration{
    // Preserve cap in older demo if rolled back. Do not modify its learning record.
    const old=await storage.get("state")||{version:1,revision:0,sessions:{},skills:{},events:[],ai:{date:"",count:0}};
    old.ai={date:q.day,count:q.used};await storage.put("state",old);return {ok:true};
-  }},registry,providers,clock:this.clock,digest:this.digest,maxCalls:limit,allowLive:live,generative:this.generative,inputPolicy:this.generative?message=>{const intent=classify(message);return intent==="help"?null:intent;}:policy,...support,assessment:markAssessment,retention:updateRetention,admission:createAdmission({teachingSlots:1,safetySlots:1}),timeoutMs:7000});
+  }},registry,providers,clock:this.clock,digest:this.digest,maxCalls:limit,allowLive:live,generative:this.generative,inputPolicy:this.generative?message=>{const intent=classify(message);return intent==="help"?null:intent;}:policy,...support,assessment:markAssessment,retention:updateRetention,admission:createAdmission({teachingSlots:1,safetySlots:1}),timeoutMs:this.generative?25000:7000});
   return engine.execute(role==="teacher"?"demo-staff":"demo-pupil",{requestId:this.requestId(),action,expectedRevision:bundle.core.revision,...fields});
  }
  async view(bundle,result){
   const k=bundle.activeKey;if(!k||!result.session)return null;
   const l=locate(DATA,k.replace(/^revision:/,"")),t=DATA.topics[l.topicId],s=result.session;
   const e=result.evidence[t.id];
-  return {id:k,lessonId:l.id,mode:s.mode,subject:t.subject,title:t.title,fact:t.fact,sourceUrl:t.source,stage:s.stage==="awaiting-teacher"?"awaiting-help":s.stage,exhausted:s.exhausted===true,welfarePause:s.stage==="awaiting-teacher",index:s.question?.id||null,questionType:s.question?.type||null,question:s.question?.prompt||null,options:s.question?.options||[],attempts:s.correct+s.wrong,correct:s.correct,wrong:s.wrong,feedback:result.feedback.text,feedbackSource:result.feedback.source,...(this.generative?{diagram:result.feedback.diagram||null,execution:result.execution}:{}),aiStatus:result.feedback.reason||null,complete:s.stage==="completed",previous:e?{correct:e.correct,wrong:e.wrong}:null,revision:result.revision,orchestrationVersion:VERSION};
+  return {id:k,lessonId:l.id,mode:s.mode,subject:t.subject,title:t.title,fact:t.fact,sourceUrl:t.source,stage:s.stage==="awaiting-teacher"?"awaiting-help":s.stage,exhausted:s.exhausted===true,welfarePause:s.stage==="awaiting-teacher",index:s.question?.id||null,questionType:s.question?.type||null,question:s.question?.prompt||null,options:s.question?.options||[],attempts:s.correct+s.wrong,correct:s.correct,wrong:s.wrong,feedback:result.feedback.text,feedbackSource:result.feedback.source,...(this.generative?{diagram:result.feedback.diagram||null,interaction:s.question?.interaction||null,execution:result.execution}:{}),aiStatus:result.feedback.reason||null,complete:s.stage==="completed",previous:e?{correct:e.correct,wrong:e.wrong}:null,revision:result.revision,orchestrationVersion:VERSION};
  }
  async start(bundle,id,mode){
   const l=locate(DATA,id);if(!l||!["lesson","revision"].includes(mode))throw err("INVALID_LESSON");
@@ -114,7 +114,12 @@ export class DemoOrchestration{
   if(!keyPattern.test(body.sessionId||"")||body.sessionId!==bundle.activeKey||body.revision!==bundle.core.revision)throw err("STALE_REVISION");
   let result;
   if(path==="answer"){if(typeof body.index!=="string"||typeof body.choice!=="string")throw err("INVALID_ANSWER");const before=bundle.core.active.wrong;result=await this.run(bundle,"answer",{questionId:body.index,answer:body.choice});bundle.events.push({lessonId:bundle.activeKey,outcome:result.session.wrong>before?"incorrect":"correct",at:new Date(this.clock()).toISOString()});}
-  else if(path==="help"){if(typeof body.message!=="string"||body.message.length>300)throw err("INVALID_COMMAND");result=await this.run(bundle,"help",{message:body.message});}
+  else if(path==="help"){if(typeof body.message!=="string"||body.message.length>300)throw err("INVALID_COMMAND");
+   const next=this.generative&&bundle.preferences?preferenceIntent(body.message,bundle.preferences):null;
+   const previous=bundle.preferences;if(next)bundle.preferences=next;
+   result=await this.run(bundle,"help",{message:body.message});
+   if(next&&result.feedback.source!=="live-checked"){bundle.preferences=previous;await this.storage.put(this.stateKey,bundle);}
+  }
   else if(path==="human-help"){if(bundle.core.active?.stage==="awaiting-teacher")throw err("WELFARE_REVIEW_REQUIRED");result=await this.run(bundle,"pause",{},"teacher");}
   else if(path==="resume"){if(body.confirm!=="ADULT DEMO RESUME")throw err("INVALID_COMMAND");result=await this.run(bundle,"resume",{},"teacher");}
   else throw err("NOT_FOUND");
