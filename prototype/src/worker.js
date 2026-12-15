@@ -1,6 +1,8 @@
 import {DATA} from "./curriculum.js";
 import {DemoOrchestration,LIMIT} from "./orchestration-adapter.js";
 import {VERSION} from "../../orchestration/src/core.mjs";
+import {createTutor,publicProfiles} from "./personalised-tutor.js";
+import {TUTOR_VERSION} from "./profiles.js";
 const headers={"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"};
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers});
 const bad=(error,status=400)=>json({error},status);
@@ -9,6 +11,17 @@ export class PupilState {
  fetch(req){const next=this.queue.then(()=>this.handle(req));this.queue=next.catch(()=>{});return next;}
  async handle(req){
   const u=new URL(req.url),path=u.pathname,method=req.method;
+  if(path==="/api/tutor/profiles"&&method==="GET")return json(publicProfiles());
+  if(path.startsWith("/api/tutor/")){
+   try{
+    const tutor=createTutor(this.ctx.storage,this.env,req.headers.get("X-Demo-Session"),req.headers.get("X-Demo-Profile"));
+    if(method==="GET"&&path==="/api/tutor/state")return json(await tutor.get());
+    if(method!=="POST"||!(req.headers.get("content-type")||"").includes("application/json"))return bad("Invalid tutor request",400);
+    const raw=await req.text();if(raw.length>4096)return bad("Request too large",413);
+    const body=JSON.parse(raw);if(!body||typeof body!=="object"||Array.isArray(body))return bad("Invalid request");
+    return json(await tutor.post(path.slice("/api/tutor/".length),body));
+   }catch(e){return bad(e.code==="INVALID_PROFILE"?"Select a valid demonstration profile.":e.code==="WELFARE_REVIEW_REQUIRED"?"Welfare demonstration paused; no real staff connected.":e.code==="STALE_REVISION"?"Lesson has changed. Reopen it before continuing.":"Unable to apply this action. Check your answer or reopen the lesson.",e.code==="INVALID_PROFILE"?403:409);}
+  }
   if(method==="GET"){
    if(path==="/api/config")return json({mode:"adult investor prototype",profile:"Shared public Year 7 demonstration account",liveAIEnabled:this.demo.live(),advancedAIEnabled:this.demo.live()&&this.env.ENABLE_ADVANCED_AI==="true",model:"GPT-OSS",dailyAICallLimit:LIMIT,orchestrationVersion:VERSION});
    if(path==="/api/curriculum")return json({annual:DATA.annual,timetable:DATA.timetable,source:"https://www.gov.uk/government/publications/national-curriculum-in-england-secondary-curriculum",coverage:"Illustrative annual sequence and introductory activities; independent teacher validation pending."});
@@ -33,7 +46,7 @@ export class PupilState {
 }
 export default {async fetch(request,env){
  const url=new URL(request.url);
- if(url.pathname==="/healthz")return json({status:"ok",prototype:true,publicDemo:true,revision:env.ASTRA_REVISION||"local",orchestrationVersion:VERSION,liveAIEnabled:env.ENABLE_LIVE_AI==="true"&&env.DEMO_FREE_PLAN_VERIFIED==="true"&&typeof env.AI?.run==="function"});
+ if(url.pathname==="/healthz")return json({status:"ok",prototype:true,publicDemo:true,tutorVersion:TUTOR_VERSION,revision:env.ASTRA_REVISION||"local",orchestrationVersion:VERSION,liveAIEnabled:env.ENABLE_LIVE_AI==="true"&&env.DEMO_FREE_PLAN_VERIFIED==="true"&&typeof env.AI?.run==="function"});
  if(url.pathname.startsWith("/api/")){
   if(request.method==="POST"&&request.headers.get("Origin")&&request.headers.get("Origin")!==url.origin)return bad("Cross-origin write denied",403);
   return env.PUPIL_STATE.get(env.PUPIL_STATE.idFromName("public-investor-demo-v2")).fetch(request);
