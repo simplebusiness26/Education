@@ -7,7 +7,7 @@ Read docs/INVESTOR-PROTOTYPE.md first for the current build scope. One fictional
 
 ## Ownership and sequence
 1. Founder + infrastructure AI own the initial functional prototype: application shell, API, data, AI routing, lesson controller, security, tests and deployment. Work on development/infrastructure; use feature branches when needed.
-2. Only after explicit prototype handover, design collaborator + their AI own visual design, interaction design, accessibility presentation and frontend improvements on development/frontend. They reuse the working API and test fixtures, do not replace it with mock-only behavior, and cannot weaken safety, permissions or learning controls. Backend changes require a coordinated PR.
+2. Design collaborator + their AI now own isolated exploration and visual design, interaction design, accessibility presentation and frontend improvements on development/frontend. They may improve the existing prototype now in isolation; integration and deployment still require reviewed handover. They reuse the working API and test fixtures, do not replace it with mock-only behavior, and cannot weaken safety, permissions or learning controls. Backend changes require a coordinated PR.
 3. main is the integrated baseline. PRs, review, tests and documentation updates precede merges. No force push, deleting others' work, overwriting branches or unapproved deployments. Branch protection must be configured by an admin; these rules alone do not enforce it.
 4. Keep docs/API-CONTRACT.md, docs/DECISIONS.md and docs/HANDOVER.md up to date. Each handover records branch/commit, test commands and actual results, known failures, routes, next tasks and owner. Distinguish real inference from fixtures.
 
@@ -16,3 +16,6 @@ Read docs/INVESTOR-PROTOTYPE.md first for the current build scope. One fictional
 
 ## Definition of done
 Functional code plus automated tests and documented limitations. Prototype uses synthetic data, a real inference path when available, explicit fixture mode, deterministic validation and teacher controls. A screenshot or a styled dashboard is not completion. No release to pupils without independent review and school authorisation. Avoid unapproved changes to existing external projects.
+
+## Shared coordination (2026-12-15)
+Before every work session, fetch [the canonical shared development log](https://github.com/simplebusiness26/Education/blob/main/docs/SHARED-DEVELOPMENT.md) from main, regardless of your working branch. Append plans, progress, cross-team review notes, actual test results, blockers and next actions directly to that canonical file on main; preserve prior entries and retry stale-SHA conflicts. Do not create divergent copies. The founder has authorised isolated frontend work now on development/frontend; older instructions to wait before starting design exploration are superseded. Reviewed functional handover is still required for integration/deployment. Read branch-specific handovers for technical status; main may lag implementation. All other constraints remain.
