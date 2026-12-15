@@ -1,9 +1,9 @@
 const $=id=>document.getElementById(id);
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
-let key="",catalog=null,config=null,current=null,day=1,busy=false;
+let catalog=null,config=null,current=null,day=1,busy=false;
 function say(text){$("status").textContent=text||"";}
 async function api(path,body){
- const r=await fetch("/api/"+path,{method:body===undefined?"GET":"POST",headers:{"Authorization":"Bearer "+key,...(body===undefined?{}:{"Content-Type":"application/json"})},body:body===undefined?undefined:JSON.stringify(body),cache:"no-store"});
+ const r=await fetch("/api/"+path,{method:body===undefined?"GET":"POST",headers:{...(body===undefined?{}:{"Content-Type":"application/json"})},body:body===undefined?undefined:JSON.stringify(body),cache:"no-store"});
  const data=await r.json();if(!r.ok)throw Error(data.error||"Request failed");return data;
 }
 async function task(fn){if(busy)return;busy=true;say("Working…");document.querySelectorAll("button").forEach(b=>b.disabled=true);try{await fn();say("");}catch(e){say(e.message||"Something went wrong");}finally{busy=false;document.querySelectorAll("button").forEach(b=>b.disabled=false);$("prevDay").disabled=day===1;$("nextDay").disabled=day===20;}}
@@ -46,7 +46,7 @@ function lesson(s){
  root.append(choices);
 }
 async function openLesson(id,mode){lesson(await api("start",{lessonId:id,mode}));}
-$("loginForm").addEventListener("submit",e=>{e.preventDefault();task(async()=>{key=$("key").value;try{config=await api("config");catalog=await api("curriculum");}catch(e){key="";throw e;}$("key").value="";$("login").hidden=true;$("app").hidden=false;setAi(config.liveAIEnabled?"Live AI instruction enabled · cap "+config.dailyAICallLimit+" calls/day":"Authored-content mode · live AI not enabled");$("day").replaceChildren();for(const d of catalog.timetable){const opt=node("option","Week "+d.week+" · "+d.label);opt.value=String(d.day);$("day").append(opt);}drawSchedule();annual();show("today");});});
+task(async()=>{config=await api("config");catalog=await api("curriculum");$("loading").hidden=true;$("app").hidden=false;setAi(config.liveAIEnabled?"Live AI instruction enabled · shared cap "+config.dailyAICallLimit+" calls/day":"Authored-content mode · live AI not enabled");$("day").replaceChildren();for(const d of catalog.timetable){const opt=node("option","Week "+d.week+" · "+d.label);opt.value=String(d.day);$("day").append(opt);}drawSchedule();annual();show("today");});
 document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>task(async()=>{const page=b.dataset.page;if(page==="progress")await progress();show(page);})));
 $("day").addEventListener("change",()=>{day=Number($("day").value);drawSchedule();$("prevDay").disabled=day===1;$("nextDay").disabled=day===20;});
 $("prevDay").addEventListener("click",()=>task(async()=>{day=Math.max(1,day-1);drawSchedule();}));
@@ -54,5 +54,4 @@ $("nextDay").addEventListener("click",()=>task(async()=>{day=Math.min(20,day+1);
 $("helpForm").addEventListener("submit",e=>{e.preventDefault();task(async()=>{if(!current)return;const message=$("message").value;if(!message.trim())return;$("message").value="";lesson(await api("help",{sessionId:current.id,revision:current.revision,message}));});});
 $("humanHelp").addEventListener("click",()=>task(async()=>{if(current)lesson(await api("human-help",{sessionId:current.id,revision:current.revision}));}));
 $("speak").addEventListener("click",()=>{if(!current)return;if(!("speechSynthesis" in window)){say("Read-aloud is not supported on this device.");return;}const voices=window.speechSynthesis.getVoices().filter(v=>v.localService);if(!voices.length){say("No local speech voice is available on this device.");return;}window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(current.fact+" "+current.feedback+" "+(current.question||""));u.voice=voices.find(v=>v.lang==="en-GB")||voices[0];u.rate=.9;window.speechSynthesis.speak(u);});
-$("reset").addEventListener("click",()=>task(async()=>{if(!window.confirm("Reset the single demonstration learning record?"))return;await api("reset",{confirm:"RESET DEMO"});current=null;$("lessonTitle").textContent="Open a timetable lesson";$("lessonMeta").textContent="";$("lessonBody").replaceChildren();$("helpArea").hidden=true;await progress();}));
-$("logout").addEventListener("click",()=>{key="";catalog=null;config=null;current=null;if("speechSynthesis" in window)window.speechSynthesis.cancel();location.reload();});
+$("reset").addEventListener("click",()=>task(async()=>{if(!window.confirm("Reset the shared demonstration learning record for all visitors?"))return;await api("reset",{confirm:"RESET DEMO"});current=null;$("lessonTitle").textContent="Open a timetable lesson";$("lessonMeta").textContent="";$("lessonBody").replaceChildren();$("helpArea").hidden=true;await progress();}));
