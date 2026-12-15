@@ -46,7 +46,8 @@ function controls(root,p,target,actions){
 function inspect(id){selected=id;render();el("detail").scrollIntoView();el("detail").querySelector("h2")?.focus()}
 function render(){
  const roster=el("roster"),queue=el("queue"),detail=el("detail");
- for(const r of [roster,queue,detail])r.replaceChildren();
+ const operations=el("operations");
+ for(const r of [roster,queue,detail,operations])r.replaceChildren();
  detail.hidden=true;
  const urgency=el("urgency").value,subject=el("subject").value;
  const events=[];
@@ -56,7 +57,7 @@ function render(){
   const card=make("article","");
   card.append(make("h3",p.name),make("strong",p.title||"No lesson yet"),make("p",[p.subject,p.stage,p.completed+" completed"].filter(Boolean).join(" · ")),
    make("p",p.plan.format+" · "+p.plan.pace+" pace"),
-   make("p",p.objectives.reduce((n,o)=>n+o.independent,0)+" independent passes · "+p.reviews.filter(open).length+" open"),
+   make("p",p.objectives.reduce((n,o)=>n+o.independent,0)+" independent passes · "+p.reviews.filter(r=>r.type!=="service"&&open(r)).length+" open"),
    make("p",p.objectives.filter(o=>["difficulty","needs verification","due"].includes(o.status)).map(o=>o.title+" · "+o.status).join(", ")),
    button("Inspect "+p.name,()=>inspect(p.id)));
   roster.append(card);
@@ -96,9 +97,10 @@ function render(){
    button("Open evidence",()=>inspect(p.id)));
   for(const h of r.history)a.append(make("p",when(h.at)+" · "+h.action+" · "+h.reason));
   if(open(r))controls(a,p,r.id,[...r.status==="open"?["acknowledge"]:[],"note","resolve","dismiss"]);
-  queue.append(a);
+  (r.type==="service"?operations:queue).append(a);
  }
- if(!events.length)queue.append(make("p","No matching interventions."));
+ if(!operations.childElementCount)operations.append(make("p","No matching interruptions."));
+ if(!queue.childElementCount)queue.append(make("p","No matching interventions."));
 }
 for(const id of ["pupil","subject","urgency"])el(id).onchange=render;
 el("refresh").onclick=()=>load();load();

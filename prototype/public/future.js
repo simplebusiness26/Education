@@ -2,8 +2,104 @@ const el=id=>document.getElementById(id);
 const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;};
 let profile=null,session=null,lesson=null,periods=[],enabled=false,busy=false;
 const status=text=>el("futureStatus").textContent=text;
-const request=async(path,body)=>{const r=await fetch("/api/"+path,{method:body===undefined?"GET":"POST",headers:{"X-Demo-Session":session||"","X-Demo-Profile":profile?.id||"",...(body===undefined?{}:{"Content-Type":"application/json"})},body:body===undefined?undefined:JSON.stringify(body),cache:"no-store"});const data=await r.json();if(!r.ok)throw Error(data.error||"Request failed");return data;};
-const run=async fn=>{if(busy)return;busy=true;el("backToProfiles").disabled=true;status("Working…");window.speechSynthesis?.cancel();try{await fn()}catch(e){status(e.message)}finally{busy=false;el("backToProfiles").disabled=false}};
+let controller,follow=true,lastTurn="",pendingBubble;
+const thread=el("thread"),log=el("conversation"),notice=el("progressNote");
+const scope=()=>[session,profile?.id,lesson?.id].join("/");
+function latest(){
+ follow=true;el("jump").hidden=true;
+ thread.scrollTop=thread.scrollHeight;
+}
+thread.onscroll=()=>{
+ const card=log.lastElementChild;
+ follow=thread.scrollTop+thread.clientHeight>=thread.scrollHeight-40||
+  !!card&&card.getBoundingClientRect().top<=thread.getBoundingClientRect().top+3;
+ if(follow)el("jump").hidden=true;
+};
+function revealReply(){
+ latest();
+ const card=log.lastElementChild;
+ if(card&&card.getBoundingClientRect().top<thread.getBoundingClientRect().top)
+  thread.scrollTop+=card.getBoundingClientRect().top-thread.getBoundingClientRect().top;
+}
+el("jump").onclick=revealReply;
+window.addEventListener("pagehide",()=>{if(lesson?.id)sessionStorage.setItem(scope()+"/scroll",follow?"end":String(thread.scrollTop))});
+function resize(){
+ document.documentElement.style.setProperty("--screen",(window.visualViewport?.height||innerHeight)+"px");
+ if(follow&&lesson)revealReply();
+}
+window.visualViewport?.addEventListener("resize",resize);
+resize();
+function mine(message){
+ pendingBubble=node("p","You · "+message,"mine");log.append(pendingBubble);
+ if(follow)latest();
+}
+const request=async(path,body)=>{
+ controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),31000);
+ try{
+  const r=await fetch("/api/"+path,{signal:controller.signal,method:body===undefined?"GET":"POST",
+   headers:{"X-Demo-Session":session||"","X-Demo-Profile":profile?.id||"",...(body===undefined?{}:{"Content-Type":"application/json"})},
+   body:body?JSON.stringify(body):undefined,cache:"no-store"});
+  const data=await r.json();
+  if(!r.ok)throw Object.assign(Error(data.error),{code:data.outcome?.code,known:true});
+  return data;
+ }finally{clearTimeout(timer)}
+};
+el("stopWait").onclick=()=>controller?.abort();
+function lock(value){
+ busy=value;
+ for(const id of ["assessment","helpForm","futureProfiles","options"])el(id).inert=value;
+ for(const id of ["backToProfiles","openLesson","nextLesson","pauseLesson"])el(id).disabled=value;
+ el("stopWait").hidden=!value;
+ if(value)el("assessment").setAttribute("aria-busy","true");else el("assessment").removeAttribute("aria-busy");
+}
+const run=async fn=>{
+ if(busy)return;
+ lock(true);notice.textContent="Waiting for your tutor…";pendingBubble=null;
+ window.speechSynthesis?.cancel();
+ try{await fn();if(notice.textContent==="Waiting for your tutor…")notice.textContent=""}
+ catch(e){
+  pendingBubble?.remove();
+  if(e.code==="revision-conflict"||e.code==="continuation-required"||(!e.known&&profile)){
+   try{
+    const state=await request("future/state");
+    if(state.lesson){
+     if(state.lesson.revision!==lesson?.revision||state.lesson.welfarePause)el("message").value="";
+     show(state.lesson);
+     notice.textContent="Latest saved lesson loaded. Check where you are before trying again.";
+     return;
+    }
+   }catch{}
+  }
+  notice.textContent=e.known?e.message:"Couldn’t confirm that change. Check your connection and reopen your lesson.";
+  if(!e.known&&profile){
+   const retry=node("button","Reload saved lesson");retry.onclick=()=>run(()=>choose(profile));notice.append(retry);
+  }
+  if(el("futureLesson").hidden)status(notice.textContent);
+ }finally{lock(false)}
+};
+function fractionBoard(parent,d,shape,save){
+ const count=node("p",d.count+" quarters selected · "+d.count+"/4");
+ const pizza=shape==="circle",choc=shape==="bar";
+ const grid=node("div",null,"parts "+(pizza?"pizza":choc?"choc":"line"));
+ grid.setAttribute("role","group");grid.setAttribute("aria-label","Select quarters");
+
+ for(let i=0;i<4;i++){
+  const part=node("button",String(i+1));part.type="button";
+  part.setAttribute("aria-label",(pizza?"Pizza slice ":choc?"Chocolate square ":"Interval ")+(i+1));
+  part.setAttribute("aria-pressed",String(d.parts.includes(i)));
+  part.onclick=()=>{
+   d.parts=d.parts.includes(i)?d.parts.filter(x=>x!==i):[...d.parts,i];
+   d.count=d.parts.length;save();
+   part.setAttribute("aria-pressed",String(d.parts.includes(i)));
+   count.textContent=d.count+" quarters selected · "+d.count+"/4";
+   if(!pizza&&!choc)parent.querySelector("svg").replaceWith(draw({kind:shape,selected:d.count,parts:4,label:"Total"}));
+  };
+  grid.append(part);
+ }
+ if(!pizza&&!choc)parent.append(draw({kind:shape,selected:d.count,parts:4,label:"Total"}));
+ parent.append(grid,count);
+}
 function draw(d){
  if(!d)return null;
  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 320 150");svg.setAttribute("width","100%");svg.setAttribute("role","img");svg.setAttribute("aria-label",d.label+": "+d.selected+" of "+d.parts+" equal parts");
@@ -74,7 +170,11 @@ function liveDiagram(root,kind,v){
 function workspace(s,root){
  const a=s.workspace,key=[session,profile.id,s.id,a.id,a.check].join("/");
  let d=JSON.parse(sessionStorage.getItem(key)||"{}");
- const save=()=>sessionStorage.setItem(key,JSON.stringify(d));
+ const save=()=>{
+  const safe={...d};
+  if(safe.value&&!/^[0-9.,+% /−-]{1,20}$/.test(safe.value))delete safe.value;
+  sessionStorage.setItem(key,JSON.stringify(safe));
+ };
  const title=node("h3",a.check?"Recall · on your own":a.title||"Try this");
  title.tabIndex=-1;
  const preview=node("div"),controls=node("div"),hint=node("p",a.hint);
@@ -85,13 +185,22 @@ function workspace(s,root){
  if(s.plan.pace==="short"||s.plan.scaffold==="steps"){
   const list=node("ul");for(const line of a.caption.split(/(?<=[.!?])\s+/))list.append(node("li",line));root.append(list);
  }else root.append(node("p",a.caption));
- root.append(node("strong",a.prompt),preview,controls);
+ const pizza=a.kind==="pizza-sharing";
+ if(pizza){
+  words=false;
+  d.parts??=Array.from({length:d.count||0},(_,i)=>i);
+  if(d.revision!==s.visualRevision){if(s.visualRevision||!d.changed)d.shape=s.plan.shape;d.revision=s.visualRevision}
+ }
+ root.append(node("strong",pizza?"Tap three quarters to share with a friend.":a.prompt),preview,controls);
  if(!a.check&&a.kind!=="recall")root.append(toggle);
  function update(){
   save();preview.replaceChildren();toggle.textContent=words?"Show diagram":"Show words";
   if(a.kind==="pizza-sharing"){
-   const shape=s.plan.shape&&!d.changed? s.plan.shape:d.shape||(a.alternate?"bar":"circle");
-   preview.append(words?node("p",d.count+" quarters selected out of four."):draw({kind:shape,selected:d.count,parts:4,label:"Shared"}));
+   const shape=d.shape||s.plan.shape||(a.alternate?"bar":"circle");
+   title.textContent=shape==="circle"?"Share a pizza":shape==="bar"?"Share a chocolate bar":"Quarters on a number line";
+   for(const b of controls.querySelectorAll("[data-shape]"))b.setAttribute("aria-pressed",String(b.dataset.shape===shape));
+   if(words)preview.append(node("p",d.count+" quarters selected out of four."));
+   else fractionBoard(preview,d,shape,save);
   }else if(a.kind==="simulation"){
    if(words||!liveDiagram(preview,a.diagram,d.values))preview.append(node("p",a.controls.map(c=>c.label+" "+d.values[c.id]).join(" · ")));
   }else if(a.kind==="sequence"){
@@ -125,11 +234,11 @@ function workspace(s,root){
  if(a.kind==="pizza-sharing"){
   d.count??=0;
   for(const kind of ["circle","bar","number-line"]){
-   const b=node("button",kind,"secondary");b.onclick=()=>{words=false;d.changed=true;d.shape=kind;update()};controls.append(b);
+   const b=node("button",({circle:"Pizza",bar:"Chocolate","number-line":"Number line"})[kind],"secondary");b.dataset.shape=kind;b.onclick=()=>{words=false;d.changed=true;d.shape=kind;update()};controls.append(b);
   }
   controls.append(node("br"));
   for(let i=0;i<=4;i++){
-   const b=node("button",i+"/4");b.onclick=()=>{d.count=i;update()};controls.append(b);
+   const b=node("button",i+"/4");b.onclick=()=>{d.count=i;d.parts=Array.from({length:i},(_,j)=>j);update()};controls.append(b);
   }
  }else if(a.kind==="simulation"){
   d.values??={};
@@ -171,17 +280,56 @@ function workspace(s,root){
  send.onclick=()=>run(async()=>{
   const field=({"pizza-sharing":"count",sort:"placements",sequence:"order",simulation:"values",recall:"value"})[a.kind];
   if(a.kind==="sort"&&a.items.some(x=>!d.placements[x.id]))return status("Choose a match for every item.");
+  mine(d.count!=null?d.count+"/4":"Activity sent");
   const next=await request("future/workspace",{sessionId:s.id,revision:s.revision,action:{activityId:a.id,[field]:d[field]}});
   if(next.workspace?.id!==a.id)sessionStorage.removeItem(key);
-  el("conversation").append(node("p","You · "+(d.count!=null?d.count+"/4":"Activity sent"),"mine"));show(next);
+  show(next);
  });
  controls.onkeydown=e=>{if(e.key==="Enter"&&e.target.tagName==="INPUT"){e.preventDefault();send.click()}};
  root.append(node("br"),send);
  if(a.hint){const b=node("button","Hint","secondary");b.onclick=()=>hint.hidden=false;root.append(b,hint)}
- const source=node("details");source.append(node("summary","About this example"),node("small","Illustrative Year 7 example · "+a.source));root.append(source);title.focus();
+ const source=node("details");source.append(node("summary","About this example"),node("small","Illustrative Year 7 example · "+a.source));root.append(source);
 }
-const checkedSource=x=>["fixture-checked","live-checked"].includes(x);
-function show(s,append=true){
+// Keep only the last few tutor cards in this tab. Never cache free-form pupil chat.
+function rememberCard(s,turn){
+ const key=scope()+"/cards";
+ try{
+  if(s.welfarePause){sessionStorage.removeItem(key);return}
+  const cards=JSON.parse(sessionStorage.getItem(key)||"[]").filter(c=>c.revision<s.revision).slice(-9);
+  if(!log.childElementCount){
+   for(const card of cards){
+    const old=node("div",null,"activity");
+    for(const line of card.lines)old.append(node("p",line));
+    if(card.diagram)old.append(draw(card.diagram));
+    log.append(old);
+   }
+  }
+  cards.push({revision:s.revision,lines:Array.from(turn.children).filter(x=>x.tagName!=="svg").map(x=>x.innerText||x.textContent),diagram:s.diagram});
+  sessionStorage.setItem(key,JSON.stringify(cards));
+ }catch{/* Storage is optional for transcript recovery. */}
+}
+function show(s){
+ const reading=thread.scrollTop,stick=follow;
+ notice.textContent="";
+ try{render(s)}finally{
+  if(stick)revealReply();
+  else{thread.scrollTop=reading;el("jump").hidden=false}
+ }
+}
+async function advance(s){
+ notice.textContent="Answer saved. Getting the next step…";
+ show(await request("future/continue",{sessionId:s.id,revision:s.revision}));
+}
+async function ask(message){
+ const privateText=/hurt|unsafe|scared|abuse|suicid|kill|not safe|harm/i.test(message);
+ mine(privateText?"Private request":message);
+ const next=await request("future/help",{sessionId:lesson.id,revision:lesson.revision,message,
+  ...(lesson.stage==="guided"&&message!=="I’m ready"?{retainQuestion:true}:{})});
+ if(next.welfarePause||next.outcome?.code==="unsafe")pendingBubble.textContent="Private request";
+ if(next.outcome?.kind!=="service"||privateText)el("message").value="";
+ show(next);
+}
+function render(s){
  lesson=s;el("assessment").replaceChildren();el("helpForm").hidden=true;el("nextLesson").hidden=true;el("pauseLesson").hidden=true;
  el("options").hidden=true;
  if(!s){document.querySelector("[for=schedule]").hidden=false;el("openLesson").hidden=el("schedule").hidden=false;status("Choose a lesson.");return;}
@@ -196,37 +344,78 @@ function show(s,append=true){
   el("settings").append(node("p","Now · "+[(s.plan.methods||[s.plan.format]).join(" + "),s.plan.pace+" pace",s.plan.scaffold+" support",s.suggestion].filter(Boolean).join(" · ")));
   el("speak").onclick=()=>{
    if(!window.speechSynthesis)return status("Read-aloud unavailable on this device.");
-   speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance([s.cue,s.workspace?.caption||s.feedback,s.workspace?.prompt||s.question,...s.options].filter(Boolean).join(". ")));
+   speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance([s.cue,s.feedback,s.workspace?.caption,s.workspace?.prompt||s.question,...s.options].filter(Boolean).join(". ")));
   };
  }
  document.querySelector("[for=schedule]").hidden=!s.complete&&!s.human;el("openLesson").hidden=!s.complete&&!s.human;el("schedule").hidden=!s.complete&&!s.human;
  if(s.human){el("conversation").append(node("p","This is a supervised, human-led activity. It is not marked complete by AI."));el("nextLesson").hidden=false;return;}
- if(append){const turn=node("div",null,"activity");turn.append(node("strong","Tutor"));
- if(s.cue&&!s.workspace?.check)turn.append(node("p",s.cue,"cue"));
- const text=s.workspace&&!s.explaining&&checkedSource(s.feedbackSource)?(s.workspace.check?"Time for a fresh check.":"Let’s explore "+(s.workspace.title||s.title)+" together."):s.feedback||"";
+ if(s.welfarePause){log.replaceChildren();el("message").value=""}
+ const identity=scope()+"/"+s.revision;
+ if(lastTurn!==identity||!log.childElementCount){
+ lastTurn=identity;
+ const turn=node("div",null,"activity");turn.append(node("strong","Tutor"));
+ if(s.cue)turn.append(node("p",s.cue,"cue"));
+ if(s.opening&&s.outcome?.kind!=="service"&&s.outcome?.kind!=="policy"){
+  turn.append(node("h3","Hello "+profile.name+"! Today we’ll explore "+s.title+"."));
+  turn.append(node("p",s.workspace?.kind==="pizza-sharing"?"Equal parts help us share fairly.":s.fact));
+ }
+ const text=s.feedback||"";
  if(s.plan?.pace==="short"){
   const list=node("ul");for(const line of text.split(/(?<=[.!?])\s+/))list.append(node("li",line));turn.append(list);
- }else turn.append(node("p",text));const d=draw(s.diagram);if(d)turn.append(d);if(s.feedbackSource==="fixture-checked")turn.append(node("small","Local fixture"));if((!s.workspace||s.explaining)&&s.feedbackSource==="live-checked")turn.append(node("small","Verified live AI response"));el("conversation").append(turn);}
+ }else turn.append(node("p",text));const d=draw(s.diagram);if(d)turn.append(node("strong","Teaching example"),d);if(s.feedbackSource==="fixture-checked")turn.append(node("small","Local fixture"));if(s.feedbackSource==="live-checked")turn.append(node("small","Verified live AI response"));rememberCard(s,turn);log.append(turn);}
  if(s.complete){if(s.dueAt)el("conversation").append(node("p","Revisit on "+new Date(s.dueAt).toLocaleDateString("en-GB")));el("nextLesson").hidden=false;status("Lesson complete · independent evidence saved.");return;}
  if(s.welfarePause||s.stage==="awaiting-help"){status("Teaching paused for welfare review. No live school staff are connected.");return;}
  if(s.stage==="paused"){status("Lesson paused. No staff connected.");if(s.teacherPause)return;const b=node("button","Resume adult demonstration");b.onclick=()=>run(async()=>show(await request("future/resume",{sessionId:s.id,revision:s.revision,confirm:"ADULT DEMO RESUME"})));el("assessment").append(b);return;}
+ el("helpForm").hidden=false;el("pauseLesson").hidden=false;
+ if(s.outcome?.kind==="service"){
+  const link=node("a","Use Classic");link.href="/";notice.append(link);
+ }
+ if(s.pendingContinuation){
+  status("Answer saved");
+  if(s.outcome?.kind==="service"&&!s.outcome.retryable)return;
+  const b=node("button","Continue from saved answer");
+  b.onclick=()=>run(()=>advance(s));el("assessment").append(b);return;
+ }
+ if(s.opening){
+  if(s.plan?.methods?.includes("spoken")||s.plan?.format==="spoken")el("speak").click();
+  const b=node("button","I’m ready");
+  b.onclick=()=>run(()=>ask("I’m ready"));
+  el("assessment").append(node("p",s.workspace?.kind==="pizza-sharing"?"What makes four pieces quarters? Tell me what you remember, or start when ready.":"What do you already know about "+s.title+"? Tell me below or start when ready."),b);
+  return;
+ }
  if(s.workspace)workspace(s,el("assessment"));
- if(s.question){const a=el("assessment");a.append(node("h3",s.stage==="independent"?"Independent check":"Try this"));a.append(node("p",s.question));const submit=answer=>run(async()=>{const next=await request("future/answer",{sessionId:s.id,revision:s.revision,index:s.index,choice:answer});el("conversation").append(node("p","You: "+answer));show(next);});if(s.interaction?.kind==="fraction-selection"){const parts=s.interaction.parts,selected=new Set(),board=node("div",null,"choices"),counter=node("p","0 of "+parts+" selected");board.setAttribute("role","group");board.setAttribute("aria-label","Select equal parts");for(let i=0;i<parts;i++){const b=node("button","Part "+(i+1));b.type="button";b.setAttribute("aria-pressed","false");b.onclick=()=>{if(selected.has(i))selected.delete(i);else selected.add(i);b.setAttribute("aria-pressed",String(selected.has(i)));counter.textContent=selected.size+" of "+parts+" selected";};board.append(b);}const send=node("button","Send my answer");send.onclick=()=>submit(selected.size+"/"+parts);a.append(board,counter,send);}else if(s.options?.length){const send=node("button","Send my answer");send.disabled=true;for(const option of s.options){const b=node("button",option);b.onclick=()=>{for(const x of a.querySelectorAll("button[aria-pressed]"))x.setAttribute("aria-pressed","false");b.setAttribute("aria-pressed","true");send.disabled=false;send.onclick=()=>submit(option)};b.setAttribute("aria-pressed","false");a.append(b);}a.append(send);}else{const form=node("form"),input=node("input");input.required=true;input.maxLength=40;input.setAttribute("aria-label","Your answer");const b=node("button","Send my answer");form.append(input,b);form.onsubmit=e=>{e.preventDefault();submit(input.value)};a.append(form);}}
- if(s.question){el("assessment").firstChild.tabIndex=-1;el("assessment").firstChild.focus()}
+ if(s.question){const a=el("assessment");a.append(node("h3",s.stage==="independent"?"Independent check":"Try this"));a.append(node("p",s.question));const draftKey=scope()+"/answer/"+s.index+"/"+s.questionType;
+ const submit=answer=>run(async()=>{
+  mine(answer);
+  const next=await request("future/answer",{sessionId:s.id,revision:s.revision,index:s.index,choice:answer,deferContinuation:true});
+  sessionStorage.removeItem(draftKey);
+  show(next);
+  if(next.pendingContinuation&&next.outcome?.code==="continuation-required"){
+   pendingBubble=null;
+   await advance(next);
+  }
+ });
+ if(s.interaction?.kind==="fraction-selection"){const parts=s.interaction.parts,selected=new Set(JSON.parse(sessionStorage.getItem(draftKey)||"[]")),board=node("div",null,"choices"),counter=node("p",selected.size+" of "+parts+" selected");board.setAttribute("role","group");board.setAttribute("aria-label","Select equal parts");for(let i=0;i<parts;i++){const b=node("button","Part "+(i+1));b.type="button";b.setAttribute("aria-pressed",String(selected.has(i)));b.onclick=()=>{if(selected.has(i))selected.delete(i);else selected.add(i);b.setAttribute("aria-pressed",String(selected.has(i)));sessionStorage.setItem(draftKey,JSON.stringify([...selected]));counter.textContent=selected.size+" of "+parts+" selected";};board.append(b);}const send=node("button","Send my answer");send.onclick=()=>submit(selected.size+"/"+parts);a.append(board,counter,send);}else if(s.options?.length){const send=node("button","Send my answer");send.disabled=true;for(const option of s.options){const b=node("button",option);b.onclick=()=>{for(const x of a.querySelectorAll("button[aria-pressed]"))x.setAttribute("aria-pressed","false");b.setAttribute("aria-pressed","true");send.disabled=false;sessionStorage.setItem(draftKey,String(s.options.indexOf(option)));send.onclick=()=>submit(option)};b.setAttribute("aria-pressed","false");a.append(b);if(sessionStorage.getItem(draftKey)===String(s.options.indexOf(option)))b.onclick();}a.append(send);}else{const form=node("form"),input=node("input");input.value=sessionStorage.getItem(draftKey)||"";
+ input.oninput=()=>{if(/^[0-9.,+% /−-]{0,40}$/.test(input.value))sessionStorage.setItem(draftKey,input.value);else sessionStorage.removeItem(draftKey)};
+ input.required=true;input.maxLength=40;input.setAttribute("aria-label","Your answer");const b=node("button","Send my answer");form.append(input,b);form.onsubmit=e=>{e.preventDefault();submit(input.value)};a.append(form);}}
+ if(s.question){el("assessment").firstChild.tabIndex=-1;}
  el("helpForm").hidden=false;el("pauseLesson").hidden=false;
  if(s.plan?.methods?.includes("spoken")||s.plan?.format==="spoken")el("speak").click();
 }
 async function open(){const s=await request("future/start",{lessonId:el("schedule").value});el("conversation").replaceChildren();status("Future · live AI test");show(s);}
-async function choose(p){if(!enabled){status("Future teaching is not activated. Classic remains available.");return;}profile=p;const state=await request("future/state");el("futureTitle").textContent=p.name+" · Future tutor";el("intro").hidden=true;el("futureProfiles").hidden=true;el("futureLesson").hidden=false;el("conversation").replaceChildren();if(state.lesson){el("schedule").value=state.lesson.lessonId;show(state.lesson);}else show(null);}
+async function choose(p){if(!enabled){status("Future teaching is not activated. Classic remains available.");return;}profile=p;const state=await request("future/state");el("futureTitle").textContent=p.name+" · Future tutor";el("intro").hidden=true;el("futureProfiles").hidden=true;el("futureLesson").hidden=false;follow=true;el("jump").hidden=true;el("conversation").replaceChildren();if(state.lesson){el("schedule").value=state.lesson.lessonId;show(state.lesson);
+ const pos=sessionStorage.getItem(scope()+"/scroll");
+ if(pos&&pos!=="end")thread.scrollTop=Number(pos);
+ }else show(null);}
 async function init(){try{
  session=localStorage.getItem("astra-future-session-v1");if(!/^[a-f0-9]{32}$/.test(session||"")){session=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,"0")).join("");localStorage.setItem("astra-future-session-v1",session);}
  const [data,config,catalog]=await Promise.all([request("tutor/profiles"),request("future/status"),request("curriculum")]);enabled=config.enabled===true;status(enabled?"Future teaching available. Choose a pupil.":"Future teaching is not currently available. You can still try Classic.");
  periods=catalog.timetable.flatMap(d=>d.lessons);for(const l of [...periods,...config.practice]){const opt=node("option",(l.id.startsWith("d")?l.id:"Optional practice")+" · "+l.subject+" · "+l.title);opt.value=l.id;el("schedule").append(opt);}
  for(const p of data.profiles){const c=node("div",null,"profile-card"),b=node("button","Choose "+p.name);b.onclick=()=>run(()=>choose(p));c.append(node("h2",p.name),node("p",p.description),b);el("futureProfiles").append(c);}
  }catch(e){status("Unable to load Future: "+e.message)}}
- el("backToProfiles").onclick=()=>{window.speechSynthesis?.cancel();el("intro").hidden=false;el("message").value="";el("assessment").replaceChildren();el("settings").replaceChildren();el("speak").onclick=null;status("Choose a pupil.");el("schedule").selectedIndex=0;profile=null;lesson=null;el("futureLesson").hidden=true;el("futureProfiles").hidden=false;el("conversation").replaceChildren();};
+ el("backToProfiles").onclick=()=>{window.speechSynthesis?.cancel();el("intro").hidden=false;el("message").value="";el("assessment").replaceChildren();el("settings").replaceChildren();el("speak").onclick=null;status("Choose a pupil.");el("schedule").selectedIndex=0;profile=null;lesson=null;follow=true;notice.textContent="";el("futureLesson").hidden=true;el("futureProfiles").hidden=false;el("conversation").replaceChildren();};
  el("openLesson").onclick=()=>run(open);
  el("nextLesson").onclick=()=>run(async()=>{const i=periods.findIndex(x=>x.id===(lesson.lessonId||lesson.lesson?.id));if(i<0){status("Choose a timetable lesson to continue.");el("schedule").focus();return;}if(i+1>=periods.length){status("End of demonstration timetable.");return;}el("schedule").value=periods[i+1].id;await open();});
- el("helpForm").onsubmit=e=>{e.preventDefault();run(async()=>{const message=el("message").value;const next=await request("future/help",{sessionId:lesson.id,revision:lesson.revision,message});el("message").value="";el("conversation").append(node("p",next.welfarePause?"You: [Welfare concern not displayed]":next.feedbackSource==="live-checked"?"You: "+message:"You: [Request processed]"));show(next);});};
+ el("helpForm").onsubmit=e=>{e.preventDefault();run(()=>ask(el("message").value))};
  el("pauseLesson").onclick=()=>run(async()=>show(await request("future/human-help",{sessionId:lesson.id,revision:lesson.revision})));
  init();

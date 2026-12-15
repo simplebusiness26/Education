@@ -52,7 +52,8 @@ test("session boundary, service failure and invalid controls",async()=>{
  assert.equal((await teacher(body,{"X-Demo-Session":"b".repeat(32)})).status,409);
  assert.equal((await teacher(null,{"X-Demo-Profile":"amelia"})).lesson,null);
  env.reject=true;
- assert.equal((await api("help",{sessionId:v.id,revision:v.revision,message:"Explain it again"})).status,409);
+ const rejected=(await api("help",{sessionId:v.id,revision:v.revision,message:"Explain it again"}));
+ assert.equal(rejected.status,200);assert.equal(rejected.outcome.kind,"service");assert.equal(rejected.outcome.code,"academic-rejected");assert.equal(rejected.cue,null);
  assert.equal((await teacher()).reviews[0].type,"service");
  env.ENABLE_FUTURE_AI="false";
  assert.equal((await teacher()).enabled,false);

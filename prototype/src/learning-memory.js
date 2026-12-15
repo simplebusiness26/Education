@@ -16,6 +16,7 @@ export function change(b,t,message,profile){
  // A negated alternative should not get saved as a second preference.
  let s=norm(message.trim()).replace(/^(?:i )?(?:don't|do not) (?:understand|get it)\b[^.!?;]*[.!?;,]\s*/,"");
  const explicitSave=/\b(remember|always|prefer|save|default|from now on)\b/.test(s);
+ const example=s.match(/\b(chocolate|pizza)\b/);
  const correction=s.match(/(?:instead of|rather than) (.+)$/);
  if(correction)s=s.slice(0,correction.index)+"instead";
  if(/^(?:no|actually)[, ]/.test(s))s="instead "+s;
@@ -37,13 +38,17 @@ export function change(b,t,message,profile){
  const patch={};
  const formats=[["pictures",/pictures?|diagrams?|visuals?|images?|number line|fraction bars?|circles?/],["spoken",/spoken|audio|read (it |this )?(aloud|to me)|speech|listening/],["text",/\btext\b|written|words only/],["interactive",/interactive|hands.on/],["worked",/worked example/]];
  const selected=formats.filter(([,re])=>re.test(s)).map(([x])=>x);
- if(selected.length){patch.format=selected[0];patch.methods=selected;patch.shape=null;}
+ if(selected.length){patch.format=selected[0];patch.methods=selected;if(selected[0]!=="pictures")patch.shape=null;}
  if(/short(er)? steps|small(er)? steps|slow(er)?|one step|less text/.test(s))patch.pace="short";
  else if(/harder|challenge|faster/.test(s))patch.pace="challenge";
  else if(/normal pace|usual speed/.test(s))patch.pace="standard";
  if(/step.by.step|more support|more hints/.test(s))patch.scaffold="steps";
  if(/less support|fewer hints|no hints/.test(s))patch.scaffold="minimal";
  if(/number line|circle|\bbars?\b/.test(s))patch.shape=s.includes("number line")?"number-line":s.includes("circle")?"circle":"bar";
+ if(example&&t.id==="mathematics-1"){
+  patch.shape=example[1]==="pizza"?"circle":"bar";
+  patch.format="pictures";patch.methods=["pictures"];
+ }
  let setting={scope,key,patch};
  if(!Object.keys(patch).length){
   const confirm=s.match(/^(?:yes[, ]+)?(?:remember|save)(?: it| that| this)?(?: (?:for|in) (.+?))?[.!]?$/);
@@ -57,7 +62,7 @@ export function change(b,t,message,profile){
  const save=!temporary&&explicitSave;
  if(!save){
   Object.assign(m.temporary,patch);m.pending=temporary?null:setting;
-  return temporary?"Just for this lesson.":"I’ll try that now. Say “remember that” to keep it.";
+  return temporary?"Just for this lesson.":"I’ll try that now.";
  }
  const target=setting.scope==="defaults"?m.defaults:(m[setting.scope][setting.key]??={});
  Object.assign(target,setting.patch);
@@ -65,7 +70,7 @@ export function change(b,t,message,profile){
   for(const k of Object.keys(setting.patch))delete m.temporary[k];
  }
  delete m.pending;
- return "Saved for "+(setting.scope==="defaults"?"all subjects":setting.key)+".";
+ return "Saved for "+(setting.scope==="defaults"?"all subjects":DATA.topics[setting.key]?.title||setting.key)+".";
 }
 export function recordAttempt(b,t,fields,at,plan=preferences(b,t)){
  const m=memory(b);

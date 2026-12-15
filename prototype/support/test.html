@@ -20,6 +20,7 @@ async function click(label){
  await wait(()=>button(label)&&!button(label).disabled,label);
  button(label).click();
  await wait(()=>!el("backToProfiles")?.disabled,"response "+label);
+ if(label==="Open lesson"&&button("I’m ready"))await click("I’m ready");
  check();
 }
 async function send(value){
@@ -33,6 +34,42 @@ async function select(name){
  await go("/future.html");await click("Choose "+name);
 }
 try{
+ localStorage.removeItem("astra-future-session-v1");
+ await select("Oliver");await click("Open lesson");
+ async function chat(text){
+  el("message").value=text;await click("Send");
+  if(!el("conversation").innerText.includes(text))throw Error("missing pupil turn");
+ }
+ await click("Pizza");
+ const part=()=>doc().querySelector(".parts button");
+ part().click();
+ await chat("Can we use a chocolate bar instead of pizza?");
+ if(!doc().querySelector(".choc")||part().getAttribute("aria-pressed")!=="true")throw Error("change shape");
+ el("thread").scrollTop=0;
+ await new Promise(r=>setTimeout(r,100));
+ await chat("Can I get a diagram?");
+ if(!el("conversation").lastElementChild.querySelector("svg"))throw Error("no inline diagram");
+ if(el("jump").hidden)throw Error("no jump");
+ await click("New reply ↓");
+ await chat("I don't understand");
+ await select("Oliver");
+ if(!doc().querySelector(".choc")||part().getAttribute("aria-pressed")!=="true")throw Error("reload shape");
+ await click("3/4");await send();
+ await send("2/8");
+ if(!el("progressNote").innerText.includes("top number"))throw Error("format");
+ await select("Oliver");
+ if(doc().querySelector("#assessment input").value!=="2/8")throw Error("format draft");
+ const win=f.contentWindow,original=win.fetch.bind(win);
+ let lost=false;
+ win.fetch=async(url,opts)=>{
+  const response=await original(url,opts);
+  if(url.endsWith("/answer")&&!lost){lost=true;throw Error("lost acknowledgement")}
+  return response;
+ };
+ await send("2/6");
+ await click("Continue from saved answer");
+ if(!el("assessment").innerText.includes("Independent"))throw Error("next question");
+ localStorage.removeItem("astra-future-session-v1");
  for(const [i,name] of ["Oliver","Amelia","Jacob","Sophie"].entries()){
   f.width=i===1?768:390;document.title=name+" "+f.width;
   await select(name);await click("Open lesson");
