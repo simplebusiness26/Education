@@ -10,6 +10,9 @@ Shared product and engineering source of truth. England, Year 7 first, expanding
 
 **Delivery order:** founder/infrastructure AI builds a functional synthetic-data prototype first. Design collaborator and their AI redesign the working frontend after an explicit handover. Both use this repository; do not independently invent incompatible backends or product requirements.
 
+## Jamie — active development task
+**[Interactive teaching experience — implementation brief](docs/JAMIE-ASTRA-TASK.md)** · [Deployment workflow](docs/JAMIE-DEPLOYMENT.md) · [Release request](docs/JAMIE-RELEASE-REQUEST.json)
+
 ## Product experience
 Astra Learn is a curriculum-led conversational AI tutor, not an online homework assignment system. It teaches first, explains concepts through text, speech, diagrams and guided activities where supported, answers educational questions, checks understanding and changes its approach according to each pupil's prior knowledge, individual accessibility adjustments, presentation preferences and actual learning evidence. It preserves academic challenge and common curriculum objectives, with qualified teacher oversight. It uses shared models and independent pupil memory; no separate model per child or fixed learning-style categories.
 
