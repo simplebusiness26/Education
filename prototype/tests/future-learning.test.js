@@ -100,3 +100,35 @@ test("repeated difficulty triggers a checked bridge on the following lesson",asy
   assert.equal(v.lessonId,next);
  }
 });
+test("all 100 Future timetable launches use checked teaching or stay supervised",async()=>{
+ assert.equal(periods.length,100);
+ for(const {id,human} of periods){
+  const {api,calls}=fixture();
+  const v=await api("start",{lessonId:id});
+  assert.equal(v.status,200,id);
+  if(human){assert.equal(v.human,true);assert.equal(calls.length,0)}
+  else assert.ok(v.workspace,id);
+ }
+});
+test("subject preferences survive actual lesson transitions and apply before generation",async()=>{
+ const {api,calls}=fixture();
+ let v=await api("start",{lessonId:"d1-p1"});
+ v=await api("help",action(v,{message:"Always use pictures in maths"}));
+ v=await api("workspace",work(v,{count:3}));
+ v=await api("answer",answer(v,"4"));
+ v=await api("answer",answer(v,"6"));
+ v=await api("start",{lessonId:"d1-p4"});
+ assert.equal(v.plan.format,"text");
+ v=await api("help",action(v,{message:"Remember short steps for history"}));
+ v=await api("help",action(v,{message:"I prefer pictures in history"}));
+ assert.equal(v.plan.pace,"short");assert.equal(v.plan.format,"pictures");
+ const a=ACTIVITIES["history-1"];
+ v=await api("workspace",work(v,{placements:Object.fromEntries(a.items.map(i=>[i.id,i.group]))}));
+ v=await api("answer",answer(v,v.options[0]));
+ v=await api("answer",answer(v,v.options[0]));
+ assert.equal(v.complete,true);
+ v=await api("start",{lessonId:periods.find(x=>x.topicId==="mathematics-2").id});
+ assert.equal(calls.at(-1).presentation.format,"pictures");
+ assert.equal(calls.at(-1).presentation.pace,"standard");
+ assert.equal((await api("state")).lesson.plan.format,"pictures");
+});

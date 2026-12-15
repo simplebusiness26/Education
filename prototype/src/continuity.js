@@ -26,10 +26,15 @@ const checks={
  percentages:i=>["How many percent is "+(i+1)+"/10?",10*(i+1)],
  "science-graphs":i=>["Each interval is 3 °C. How many degrees at "+(i+2)+" intervals above zero?",3*(i+2)]
 };
+export function retentionFor(b,id){
+ const extra=memory(b).spacing?.[id],core=b.core.evidence[id]?.retention;
+ return extra&&(!core||extra.lastAt>=core.lastAt||extra.dueAt<core.dueAt)?extra:core;
+}
 export function prior(b,id,now){
  const m=memory(b),e=b.core.evidence[id],rows=m.attempts.filter(x=>x.objective===id&&!m.excluded.includes(x.id));
- const last=rows.at(-1),ret=m.spacing?.[id]||e?.retention;
- if(m.ignored.includes(id))return "under review";
+ const last=rows.at(-1),ret=retentionFor(b,id);
+ if(!last&&m.attempts.some(x=>x.objective===id&&m.excluded.includes(x.id)))return "under review";
+
  if(last&&!last.correct)return "difficulty";
  if(rows.filter(x=>!x.correct).length>=2&&rows.filter(x=>x.correct&&x.independent).length<2)return "needs verification";
  if(!last&&e?.wrong&&!e.independent)return "difficulty";
@@ -40,7 +45,7 @@ export function prior(b,id,now){
 }
 export function prepare(b,t,now){
  const m=memory(b),link=graph.links[t.id],before=periods.findIndex(x=>x.id===b.activeKey);
- m.temporary={};m.pending=null;m.redirects=0;m.cue=null;
+ m.temporary={};m.pending=null;m.redirects=0;m.cue=null;m.explaining=false;
  m.prior={objective:prior(b,t.id,now),missing:periods.slice(0,Math.max(0,before)).filter(l=>l.subject===t.subject&&!l.human&&!b.archived[l.id]).map(l=>l.id)};
  const assigned=m.assignments[0];
  let id=assigned||t.id,bridge="";
@@ -50,31 +55,49 @@ export function prepare(b,t,now){
    id=link[0];bridge=link[1];
   }
  }
+ if(assigned&&assigned!==t.id)bridge="That was assigned practice. Now back to "+t.title+".";
  const due=prior(b,id,now)==="due";
  m.task={id,bridge,check:due&&!!checks[id],round:due?2:0,wrong:0};
 }
 export function activity(b){
  const a=memory(b).task;if(!a)return null;
  const t=topics[a.id];
- const spec=a.check||!activityFor(t.id)?{kind:"recall",id:t.id+"-recall",prompt:checks[t.id](a.round)[0]}:activityFor(t.id);
- return {...spec,topic:t.id,source:t.source,caption:a.check?"Try without a hint.":t.fact,check:a.check,alternate:a.wrong%2===1};
+ const spec=a.check||!activityFor(t.id)?{kind:"recall",id:t.id+"-recall-"+a.round,prompt:checks[t.id](a.round)[0]}:activityFor(t.id);
+ const plan=preferences(b,t);
+ const examples={
+  "mathematics-1":"Two quarters cover half the circle. Keep the whole fixed and change the shaded part.",
+  "history-2":"Start at the earliest year. Move it left, then compare the next pair.",
+  "science-1":"Focus on a label. The highlighted part shows where it sits in an animal cell.",
+  "science-2":"Compare the gaps between neighbours. Close particles can still slide past each other.",
+  "science-3":"Watch the arrows. Equal opposite forces cancel, leaving only the difference.",
+  "geography-1":"Watch the marker. Every centimetre adds two kilometres."
+ };
+ const example=examples[t.id]||spec.hint||t.fact;
+ const caption=a.check?"Try without a hint.":a.wrong%2||plan.format==="worked"||plan.scaffold==="steps"?example:t.fact;
+ return {...spec,topic:t.id,source:t.source,caption,check:a.check,alternate:a.wrong%2===1};
 }
 export function markWorkspace(b,body,now){
  const m=memory(b),a=m.task,s=activity(b),t=topics[a.id];
+ m.explaining=false;
  const key={"pizza-sharing":"count",sort:"placements",sequence:"order",simulation:"values",recall:"value"}[s.kind];
- if(!body||body.activityId!==s.id||Object.keys(body).sort().join()!==["activityId",key].sort().join())throw Error("INVALID_ACTIVITY");
+ if(!body||typeof body!=="object"||Array.isArray(body)||Array.isArray(body[key])&&key!=="order"||body.activityId!==s.id||Object.keys(body).sort().join()!==["activityId",key].sort().join())throw Error("INVALID_ACTIVITY");
  let result;
  if(s.kind==="recall"){
   const [,answer]=checks[a.id](a.round);
   const {correct}=markAssessment({type:"numeric",answer},body.value);
-  result={correct,feedback:correct?"That checks out.":"Check the scale and try a different example."};
+  result={correct,feedback:correct?"That checks out.":({
+   "mathematics-1":"Find the denominator multiplier first. Use it for both numbers.",
+   "history-2":"Compare the first digits that differ. The smaller year came earlier.",
+   "mathematics-2":"Moving right increases the number, even below zero.",
+   "percentages":"Each tenth is ten hundredths."
+  })[t.id]||"Check the scale and try a different example."};
  }else result=markActivity(a.id,{...body,route:"picture",cuts:0});
  const independent=a.check,correct=result.correct;
  const delayed=independent&&prior(b,a.id,now)==="due";
  recordAttempt(b,t,{independent,assisted:!independent,correct,delayed,difficulty:independent?2:1,source:"authored",kind:s.kind,detail:result.feedback},now);
  if(independent){
   m.spacing??={};
-  m.spacing[a.id]=updateRetention(m.spacing[a.id]||b.core.evidence[a.id]?.retention,{at:now,correct,independent,id:crypto.randomUUID(),itemId:s.prompt});
+  m.spacing[a.id]=updateRetention(retentionFor(b,a.id),{at:now,correct,independent,id:crypto.randomUUID(),itemId:s.prompt});
  }
  m.cue=result.feedback;
  if(!correct){

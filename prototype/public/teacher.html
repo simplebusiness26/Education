@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en-GB"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Astra Learn | Teacher portal</title>
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/future.css">
+<script type="module" src="/teacher.js"></script></head>
+<body><header><strong>Astra Learn</strong><span class="tag">YEAR 7 · ADULT DEMO</span></header>
+<main><nav><a href="/future.html">Return to Future</a><a href="/">Classic</a></nav>
+<section class="panel"><h1>Teacher portal</h1>
+<p>Four fictional pupils. Only this browser’s Future records appear here. No staff are connected. Welfare referrals stay outside this queue.</p>
+<p id="status" role="status"></p>
+<div class="controls"><label>Class<select id="pupil"><option value="">All Year 7</option></select></label>
+<label>Subject<select id="subject"><option value="">All subjects</option></select></label>
+<label>Urgency<select id="urgency"><option value="">All open</option><option value="priority">Priority</option><option value="routine">Routine</option><option value="closed">Closed</option></select></label>
+<button id="refresh">Refresh</button></div></section>
+<section><h2>Class overview</h2><div class="roster" id="roster"></div></section>
+<section class="panel"><h2>Intervention queue</h2><div id="queue"></div></section>
+<section class="panel" id="detail" hidden></section>
+</main></body></html>

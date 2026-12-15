@@ -78,15 +78,19 @@ function workspace(s,root){
  const title=node("h3",a.check?"Recall · on your own":a.title||"Try this");
  title.tabIndex=-1;
  const preview=node("div"),controls=node("div"),hint=node("p",a.hint);
- hint.hidden=true;preview.setAttribute("aria-live","polite");
+ hint.hidden=s.plan.scaffold!=="steps";preview.setAttribute("aria-live","polite");
  let words=s.plan.format==="text"&&!a.alternate;
  const toggle=node("button","","secondary");
- root.append(title,node("p",a.caption),node("strong",a.prompt),preview,controls);
+ root.append(title);
+ if(s.plan.pace==="short"||s.plan.scaffold==="steps"){
+  const list=node("ul");for(const line of a.caption.split(/(?<=[.!?])\s+/))list.append(node("li",line));root.append(list);
+ }else root.append(node("p",a.caption));
+ root.append(node("strong",a.prompt),preview,controls);
  if(!a.check&&a.kind!=="recall")root.append(toggle);
  function update(){
   save();preview.replaceChildren();toggle.textContent=words?"Show diagram":"Show words";
   if(a.kind==="pizza-sharing"){
-   const shape=d.shape||s.plan.shape||(a.alternate?"bar":"circle");
+   const shape=s.plan.shape&&!d.changed? s.plan.shape:d.shape||(a.alternate?"bar":"circle");
    preview.append(words?node("p",d.count+" quarters selected out of four."):draw({kind:shape,selected:d.count,parts:4,label:"Shared"}));
   }else if(a.kind==="simulation"){
    if(words||!liveDiagram(preview,a.diagram,d.values))preview.append(node("p",a.controls.map(c=>c.label+" "+d.values[c.id]).join(" · ")));
@@ -121,7 +125,7 @@ function workspace(s,root){
  if(a.kind==="pizza-sharing"){
   d.count??=0;
   for(const kind of ["circle","bar","number-line"]){
-   const b=node("button",kind,"secondary");b.onclick=()=>{words=false;d.shape=kind;update()};controls.append(b);
+   const b=node("button",kind,"secondary");b.onclick=()=>{words=false;d.changed=true;d.shape=kind;update()};controls.append(b);
   }
   controls.append(node("br"));
   for(let i=0;i<=4;i++){
@@ -174,7 +178,7 @@ function workspace(s,root){
  controls.onkeydown=e=>{if(e.key==="Enter"&&e.target.tagName==="INPUT"){e.preventDefault();send.click()}};
  root.append(node("br"),send);
  if(a.hint){const b=node("button","Hint","secondary");b.onclick=()=>hint.hidden=false;root.append(b,hint)}
- root.append(node("small","Source · "+a.source));title.focus();
+ const source=node("details");source.append(node("summary","About this example"),node("small","Illustrative Year 7 example · "+a.source));root.append(source);title.focus();
 }
 const checkedSource=x=>["fixture-checked","live-checked"].includes(x);
 function show(s,append=true){
@@ -184,8 +188,12 @@ function show(s,append=true){
  el("futureTitle").textContent=profile.name+" · "+(s.title||s.lesson.title);
  status(s.human?"Human led":s.stage==="independent"?"Independent check":s.workspace?"Guided demonstration":"Practice");
  if(s.plan){
+  const prefs=el("settings");prefs.replaceChildren();
+  for(const [name,value] of Object.entries(s.settings)){
+   if(value)prefs.append(node("p",name+" · "+[value.methods?.join(" + ")||value.format,value.pace,value.scaffold].filter(Boolean).join(" · ")));
+  }
   el("options").hidden=false;
-  el("settings").textContent=[(s.plan.methods||[s.plan.format]).join(" + "),s.plan.pace+" pace",s.plan.scaffold+" support",s.suggestion].filter(Boolean).join(" · ");
+  el("settings").append(node("p","Now · "+[(s.plan.methods||[s.plan.format]).join(" + "),s.plan.pace+" pace",s.plan.scaffold+" support",s.suggestion].filter(Boolean).join(" · ")));
   el("speak").onclick=()=>{
    if(!window.speechSynthesis)return status("Read-aloud unavailable on this device.");
    speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance([s.cue,s.workspace?.caption||s.feedback,s.workspace?.prompt||s.question,...s.options].filter(Boolean).join(". ")));
@@ -195,10 +203,10 @@ function show(s,append=true){
  if(s.human){el("conversation").append(node("p","This is a supervised, human-led activity. It is not marked complete by AI."));el("nextLesson").hidden=false;return;}
  if(append){const turn=node("div",null,"activity");turn.append(node("strong","Tutor"));
  if(s.cue&&!s.workspace?.check)turn.append(node("p",s.cue,"cue"));
- const text=s.workspace&&checkedSource(s.feedbackSource)?(s.workspace.check?"Time for a fresh check.":"Let’s explore "+(s.workspace.title||s.title)+" together."):s.feedback||"";
+ const text=s.workspace&&!s.explaining&&checkedSource(s.feedbackSource)?(s.workspace.check?"Time for a fresh check.":"Let’s explore "+(s.workspace.title||s.title)+" together."):s.feedback||"";
  if(s.plan?.pace==="short"){
   const list=node("ul");for(const line of text.split(/(?<=[.!?])\s+/))list.append(node("li",line));turn.append(list);
- }else turn.append(node("p",text));const d=draw(s.diagram);if(d)turn.append(d);if(!s.workspace&&s.feedbackSource==="live-checked")turn.append(node("small","Verified live AI response"));el("conversation").append(turn);}
+ }else turn.append(node("p",text));const d=draw(s.diagram);if(d)turn.append(d);if(s.feedbackSource==="fixture-checked")turn.append(node("small","Local fixture"));if((!s.workspace||s.explaining)&&s.feedbackSource==="live-checked")turn.append(node("small","Verified live AI response"));el("conversation").append(turn);}
  if(s.complete){if(s.dueAt)el("conversation").append(node("p","Revisit on "+new Date(s.dueAt).toLocaleDateString("en-GB")));el("nextLesson").hidden=false;status("Lesson complete · independent evidence saved.");return;}
  if(s.welfarePause||s.stage==="awaiting-help"){status("Teaching paused for welfare review. No live school staff are connected.");return;}
  if(s.stage==="paused"){status("Lesson paused. No staff connected.");if(s.teacherPause)return;const b=node("button","Resume adult demonstration");b.onclick=()=>run(async()=>show(await request("future/resume",{sessionId:s.id,revision:s.revision,confirm:"ADULT DEMO RESUME"})));el("assessment").append(b);return;}
@@ -206,6 +214,7 @@ function show(s,append=true){
  if(s.question){const a=el("assessment");a.append(node("h3",s.stage==="independent"?"Independent check":"Try this"));a.append(node("p",s.question));const submit=answer=>run(async()=>{const next=await request("future/answer",{sessionId:s.id,revision:s.revision,index:s.index,choice:answer});el("conversation").append(node("p","You: "+answer));show(next);});if(s.interaction?.kind==="fraction-selection"){const parts=s.interaction.parts,selected=new Set(),board=node("div",null,"choices"),counter=node("p","0 of "+parts+" selected");board.setAttribute("role","group");board.setAttribute("aria-label","Select equal parts");for(let i=0;i<parts;i++){const b=node("button","Part "+(i+1));b.type="button";b.setAttribute("aria-pressed","false");b.onclick=()=>{if(selected.has(i))selected.delete(i);else selected.add(i);b.setAttribute("aria-pressed",String(selected.has(i)));counter.textContent=selected.size+" of "+parts+" selected";};board.append(b);}const send=node("button","Send my answer");send.onclick=()=>submit(selected.size+"/"+parts);a.append(board,counter,send);}else if(s.options?.length){const send=node("button","Send my answer");send.disabled=true;for(const option of s.options){const b=node("button",option);b.onclick=()=>{for(const x of a.querySelectorAll("button[aria-pressed]"))x.setAttribute("aria-pressed","false");b.setAttribute("aria-pressed","true");send.disabled=false;send.onclick=()=>submit(option)};b.setAttribute("aria-pressed","false");a.append(b);}a.append(send);}else{const form=node("form"),input=node("input");input.required=true;input.maxLength=40;input.setAttribute("aria-label","Your answer");const b=node("button","Send my answer");form.append(input,b);form.onsubmit=e=>{e.preventDefault();submit(input.value)};a.append(form);}}
  if(s.question){el("assessment").firstChild.tabIndex=-1;el("assessment").firstChild.focus()}
  el("helpForm").hidden=false;el("pauseLesson").hidden=false;
+ if(s.plan?.methods?.includes("spoken")||s.plan?.format==="spoken")el("speak").click();
 }
 async function open(){const s=await request("future/start",{lessonId:el("schedule").value});el("conversation").replaceChildren();status("Future · live AI test");show(s);}
 async function choose(p){if(!enabled){status("Future teaching is not activated. Classic remains available.");return;}profile=p;const state=await request("future/state");el("futureTitle").textContent=p.name+" · Future tutor";el("intro").hidden=true;el("futureProfiles").hidden=true;el("futureLesson").hidden=false;el("conversation").replaceChildren();if(state.lesson){el("schedule").value=state.lesson.lessonId;show(state.lesson);}else show(null);}
@@ -215,9 +224,9 @@ async function init(){try{
  periods=catalog.timetable.flatMap(d=>d.lessons);for(const l of [...periods,...config.practice]){const opt=node("option",(l.id.startsWith("d")?l.id:"Optional practice")+" · "+l.subject+" · "+l.title);opt.value=l.id;el("schedule").append(opt);}
  for(const p of data.profiles){const c=node("div",null,"profile-card"),b=node("button","Choose "+p.name);b.onclick=()=>run(()=>choose(p));c.append(node("h2",p.name),node("p",p.description),b);el("futureProfiles").append(c);}
  }catch(e){status("Unable to load Future: "+e.message)}}
- el("backToProfiles").onclick=()=>{window.speechSynthesis?.cancel();el("intro").hidden=false;el("message").value="";el("schedule").selectedIndex=0;profile=null;lesson=null;el("futureLesson").hidden=true;el("futureProfiles").hidden=false;el("conversation").replaceChildren();};
+ el("backToProfiles").onclick=()=>{window.speechSynthesis?.cancel();el("intro").hidden=false;el("message").value="";el("assessment").replaceChildren();el("settings").replaceChildren();el("speak").onclick=null;status("Choose a pupil.");el("schedule").selectedIndex=0;profile=null;lesson=null;el("futureLesson").hidden=true;el("futureProfiles").hidden=false;el("conversation").replaceChildren();};
  el("openLesson").onclick=()=>run(open);
- el("nextLesson").onclick=()=>run(async()=>{const i=periods.findIndex(x=>x.id===(lesson.lessonId||lesson.lesson?.id));if(i+1>=periods.length){status("End of demonstration timetable.");return;}el("schedule").value=periods[i+1].id;await open();});
+ el("nextLesson").onclick=()=>run(async()=>{const i=periods.findIndex(x=>x.id===(lesson.lessonId||lesson.lesson?.id));if(i<0){status("Choose a timetable lesson to continue.");el("schedule").focus();return;}if(i+1>=periods.length){status("End of demonstration timetable.");return;}el("schedule").value=periods[i+1].id;await open();});
  el("helpForm").onsubmit=e=>{e.preventDefault();run(async()=>{const message=el("message").value;const next=await request("future/help",{sessionId:lesson.id,revision:lesson.revision,message});el("message").value="";el("conversation").append(node("p",next.welfarePause?"You: [Welfare concern not displayed]":next.feedbackSource==="live-checked"?"You: "+message:"You: [Request processed]"));show(next);});};
  el("pauseLesson").onclick=()=>run(async()=>show(await request("future/human-help",{sessionId:lesson.id,revision:lesson.revision})));
  init();
