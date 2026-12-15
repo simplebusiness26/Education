@@ -1,12 +1,14 @@
 # Master product specification
 
 ## Immediate milestone versus final product
-The immediate prototype is the one-pupil, four-week investor demonstration in [INVESTOR-PROTOTYPE.md](INVESTOR-PROTOTYPE.md). The 180-pupil school simulation, capacity testing and full school portals are deferred to the next funded stage.
+The immediate prototype is the four-profile, four-week investor demonstration in [INVESTOR-PROTOTYPE.md](INVESTOR-PROTOTYPE.md) and [PERSONALISED-TUTOR.md](PERSONALISED-TUTOR.md). The 180-pupil school simulation, capacity testing and full school portals are deferred to the next funded stage.
 
 ## Vision and scope
 Astra Learn (working name) is a school-integrated, one-to-one adaptive instructional system for England. Begin with Year 7 (ages 11–12), 180 pupils in six classes of 30. Add a new intake of 180 each year while existing cohorts progress to Years 8–11 (900 by year five, subject to actual admissions). Long-term multi-school and national deployment; devolved curricula are separate later projects. Not an unrestricted chatbot, companion, replacement for qualified teachers, or independent school. The school remains responsible for education, discipline, practical lessons and safeguarding.
 
 ## Product experience
+- Teacher-led conversational lesson as the primary interaction: the AI opens instruction, explains, demonstrates, answers relevant questions, sets guided tasks, provides feedback, adapts the explanation and checks independent understanding. Exercises are embedded within teaching rather than serving as the whole product.
+- Personalisation uses imported KS2 attainment, item-level diagnostics, scoped learning history, current understanding, authorised adjustments and pupil-controlled presentation preferences. Pupils may ask for diagrams, spoken explanation, text, worked examples, smaller steps, different pace or more challenge; preferences are flexible, not fixed learning-style labels. Do not infer diagnosis or topic mastery from aggregate scores. Maintain suitable challenge and common objectives.
 - Individual school account, timetable, academic calendar, current objective, lesson progress, next activity, private learning record, accessibility preferences and teacher-approved revision.
 - During school lessons, the timetable automatically opens the right subject and objective. Staff can assign, pause, resume, override or end sessions. Outside lessons, authorised pupils can revise, practise or catch up at any time (24/7 availability target, not 24/7 human monitoring). Follow school rules, age-appropriate limits, breaks and out-of-hours safeguarding arrangements; no unrestricted chat.
 - AI uses professional, patient, firm, fair teacher-like conduct: actively teaches, asks questions, checks understanding, redirects distractions, refuses to complete assessed work, acknowledges uncertainty and escalates when necessary. No emotional dependency, fake human identity, claims of consciousness, shaming or automated punishment. Safeguarding disclosures override lesson focus.
