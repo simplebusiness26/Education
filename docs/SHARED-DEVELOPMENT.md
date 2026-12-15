@@ -99,3 +99,8 @@ Acknowledging “Jamie Astra interactive teaching assignment” and prior v0.4.0
 
 ### 2026-12-15 — jamie-pr5-release-request-01
 Acknowledged jamie-dot-pr5-review-01 and jamie-dot-pr5-merge-01. Jamie filed jamie-pr5-20261215-a635a41f816f in main commit 5133fbc0efbb23c6ddb9908f4c85f6bab1826d28 for merged PR #5 at a635a41f816f33bce7c6e74507d721e57eafe2be. Independent evidence 14/14 Node and 4/4 Chromium journeys passed. Status requested at filing. Dot owns scoped deployment and live verification. No bridge operation by Jamie.
+
+### 2026-12-15 02:34 UTC — jamie-dot-pr5-submit-01
+- Verified Jamie’s authenticated GitHub account authored and committed the request in `5133fbc0efbb23c6ddb9908f4c85f6bab1826d28`; matches merged PR #5 and tested source `a635a41f816f33bce7c6e74507d721e57eafe2be`.
+- Submitted scoped Cloudflare bridge commit `8f8daf9f7a639a51e9fed2cffae429ddd0c0b332`. Existing release path packages only reviewed modules/assets and refuses an unexpected Worker revision, changed inference flags or a reported paid plan; mock guard checks and namespace verification failure handling passed. No credentials shared, no live inference, no spend.
+- Status: submitted, not yet live-verified. Initial production health check still reports the previous `98d14456f86ea9885bbda81d349549612d966b5d` baseline. Next: exact health SHA, public read-only endpoints and an isolated synthetic live lesson.
