@@ -1,0 +1,38 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {makeModelProvider} from "../src/providers.mjs";
+
+const scope={generative:true,whiteboardVersion:1,autonomous:true,stage:"guided",
+ sources:[{id:"approved-source",excerpt:"Synthetic benchmark excerpt"}]};
+const readPrompt=async options=>{
+ let prompt;
+ const provider=makeModelProvider(async(_model,args)=>{
+  prompt=args.messages[0].content;
+  return {response:{text:"Synthetic shape test",sourceIds:["approved-source"],diagram:null,activity:null,exercise:null}};
+ },"@cf/openai/gpt-oss-20b");
+ await provider.teach({...scope,...options});
+ const example=JSON.parse(prompt.split("Example of shape only: ")[1].split(" Write your own content:")[0]);
+ return {prompt,example};
+};
+test("guided wire example uses the real source ID and legal scene keys",async()=>{
+ const {example}=await readPrompt({});
+ assert.deepEqual(Object.keys(example),["text","sourceIds","diagram","exercise","activity"]);
+ assert.deepEqual(example.sourceIds,["approved-source"]);
+ assert.equal(example.diagram.version,1);
+ assert.equal(example.exercise,null);
+ assert.equal(example.activity,null);
+});
+test("retained task wire output cannot suggest a replacement exercise",async()=>{
+ const {prompt,example}=await readPrompt({retainQuestion:true,retryFormat:true});
+ assert.equal(example.exercise,null);
+ assert.equal(example.activity,null);
+ assert.match(prompt,/leave the old question unanswered/);
+ assert.match(prompt,/smallest valid scene or exercise/);
+});
+test("independent wire output keeps visuals out and requires a fresh question",async()=>{
+ const {prompt,example}=await readPrompt({stage:"independent"});
+ assert.equal(example.diagram,null);
+ assert.equal(example.activity,null);
+ assert.equal(example.exercise.kind,"choice");
+ assert.match(prompt,/never a model-keyed numeric choice/);
+});
