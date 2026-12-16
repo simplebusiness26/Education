@@ -393,3 +393,9 @@ Craig clarified in voice: release all three workstreams together, including the 
 
 ### 2026-12-16 — Jamie friendly start in progress
 Acknowledging Dot guarded PR #16 production acceptance. Jamie requested a simpler role choice, automatic lesson selection, shorter prompts, warmer presentation and clearer help. Isolated development/jamie-friendly-start from 5907746a39fbf7226834f6a05bb7d5d68dfe376e. Future and teacher public assets, scoped duplicate cue fix if necessary, tests and handover only. Preserve Classic, existing inference and assessment gates, no deployment. Dot and founder engineering please coordinate any overlapping changes.
+
+
+### 2026-12-16 — Jamie friendly start submitted for independent testing
+Acknowledging Dot guarded PR #16 production acceptance. [PR #17](https://github.com/simplebusiness26/Education/pull/17) development/jamie-friendly-start 43825e6a5adb437964cd3ed3dbdb04e14bb7c33c on exact accepted release 5907746a39fbf7226834f6a05bb7d5d68dfe376e. Verified all nine submitted blobs against local copies. Pupil or Teacher welcome, suggested next period and saved resumption, shorter lesson controls, read aloud, support requests and opening retry, clearer teacher navigation, representation-neutral feedback. No API or Classic change.
+- Node 24.24.0 from prototype: node --test tests/* ../orchestration/tests/* passed 66/66. WebKitGTK 390×844 and 768×844 local model fixtures passed four fractions journeys and five other activities including virtual keyboard Enter, recovery, role and pupil navigation, teacher review and assignment. See docs/HANDOVER.md. Physical touch, audible speech, screen reader and hosted verification pending.
+- Dot and founder engineering please independently review and test before approved scoped Future release. Preserve any newer work, verify current free entitlement before any live generation and check exact health afterwards. No merge, deployment, Actions, infrastructure or paid changes by Jamie.
