@@ -1,6 +1,8 @@
 import {mountActivity} from "./activity-view.mjs";
 import {checkedTeachingDiagram,appendTeachingDiagram,diagramDescription,recoverCards} from "./whiteboard-turn.mjs";
 const el=id=>document.getElementById(id);
+// The server decides whether synthetic-demo traces are enabled; always collapse the receipt.
+const demoTrace=new URLSearchParams(location.search).get("trace")!=="0";
 const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;};
 let profile=null,session=null,lesson=null,periods=[],enabled=false,busy=false;
 const status=text=>el("futureStatus").textContent=text;
@@ -42,7 +44,7 @@ const request=async(path,body)=>{
  const timer=setTimeout(()=>controller.abort(),31000);
  try{
   const r=await fetch("/api/"+path,{signal:controller.signal,method:body===undefined?"GET":"POST",
-   headers:{"X-Demo-Session":session||"","X-Demo-Profile":profile?.id||"",...(body===undefined?{}:{"Content-Type":"application/json"})},
+   headers:{"X-Demo-Session":session||"","X-Demo-Profile":profile?.id||"",...(demoTrace?{"X-Demo-Trace":"1"}:{}),...(body===undefined?{}:{"Content-Type":"application/json"})},
    body:body?JSON.stringify(body):undefined,cache:"no-store"});
   const data=await r.json();
   if(!r.ok)throw Object.assign(Error(data.error),{code:data.outcome?.code,known:true});
@@ -348,6 +350,18 @@ async function ask(message){
  if(next.outcome?.kind!=="service"||privateText)el("message").value="";
  show(next);
 }
+function appendTeachingTrace(turn,s){
+ if(!demoTrace||s.welfarePause||!s.teachingTrace||s.teachingTrace.revision!==s.revision)return;
+ const t=s.teachingTrace,details=node("details",null,"teaching-trace");
+ details.open=false;details.append(node("summary","Teaching details"));
+ details.append(node("p","Outcome · "+t.outcome));
+ if(!t.skills.length)details.append(node("p","No teaching skill files sent in this turn."));
+ for(const skill of t.skills)details.append(node("p","Skill · "+skill.path+" · v"+skill.version));
+ const labels={routine:"Tutor generation",advanced:"Advanced tutor generation",academic:"Academic verification",safety:"Safety screening",intent:"Intent screening"};
+ for(const call of t.calls)details.append(node("p",(labels[call.role]||call.role)+" · "+call.model+" · "+call.mode+" · "+call.result+" · "+call.durationMs+" ms"));
+ if(!t.calls.length)details.append(node("p","Local step · no model call"));
+ turn.append(details);
+}
 function render(s){
  lesson=s;el("assessment").replaceChildren();el("helpForm").hidden=true;el("nextLesson").hidden=true;el("pauseLesson").hidden=true;
  el("options").hidden=true;el("options").open=false;el("speak").textContent="Read aloud";el("speak").hidden=true;
@@ -410,6 +424,7 @@ function render(s){
  try{diagram=checkedTeachingDiagram(s);appendTeachingDiagram(turn,diagram,draw)}
  catch{diagram=null;const fallback="The diagram is unavailable. You can still use the explanation above.";turn.append(node("p",fallback));lines.push(fallback)}
  rememberCard(s,turn,lines,diagram);log.append(turn);
+ appendTeachingTrace(turn,s);
  while(log.childElementCount>20)log.firstElementChild.remove();}
  if(s.complete){if(s.dueAt)el("conversation").append(node("p","Revisit on "+new Date(s.dueAt).toLocaleDateString("en-GB")));status("Lesson complete · independent evidence saved.");return;}
  if(s.welfarePause||s.stage==="awaiting-help"){status("Teaching paused for welfare review. No live school staff are connected.");return;}

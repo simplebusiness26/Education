@@ -1,3 +1,4 @@
+import {loadSkillRegistry,skillView,changeSkillRegistry,editorEnabled,editorAuthorized} from "./teaching-skill-registry.js";
 import {ReviewedSession} from "./interventions.js";
 import {practice} from "./continuity.js";
 import {DATA} from "./curriculum.js";
@@ -54,7 +55,18 @@ export class PupilState {
    const futureEnv=routedFutureEnv(grant,this.env,run);
    const session=req.headers.get("X-Demo-Session"),profile=getProfile(req.headers.get("X-Demo-Profile"));
    if(!profile||!/^[a-f0-9]{32}$/.test(session||""))return bad("Select a synthetic pupil.",403);
-   const future=new ReviewedSession(this.ctx.storage,futureEnv,session,profile);
+   if(path==="/api/future/teaching-skills"){
+    if(u.search||req.headers.get("X-Demo-View")!=="teacher-v1"||req.headers.get("Origin")&&req.headers.get("Origin")!==u.origin)return bad("Scoped demo only",403);
+    const enabled=editorEnabled(this.env);
+    try{
+     if(method==="GET")return json(skillView(await loadSkillRegistry(this.ctx.storage,session),{enabled}));
+     if(method!=="POST")return bad("Unknown method",405);
+     if(req.headers.get("Origin")!==u.origin||!/^application\/json(?:;|$)/i.test(req.headers.get("Content-Type")||"")||!editorAuthorized(this.env,req.headers.get("X-Demo-Skills-Key")))return bad("Demo editor authorisation required",403);
+     const raw=await req.text();if(raw.length>2048)return bad("Request too large",413);
+     return json(skillView(await changeSkillRegistry(this.ctx.storage,session,JSON.parse(raw)),{enabled}));
+    }catch(e){return bad(e.code==="SKILLS_STALE"?"Skill library changed. Refresh before editing.":e.code==="SKILLS_GUIDANCE"?"Enter bounded professional guidance without links, personal information or markup.":"No skill change saved.",409);}
+   }
+   const future=new ReviewedSession(this.ctx.storage,{...futureEnv,DEMO_TEACHING_TRACE_REQUESTED:req.headers.get("X-Demo-Trace")==="1"},session,profile);
    if(path==="/api/future/teacher"){
     if(u.search||req.headers.get("X-Demo-View")!=="teacher-v1"||req.headers.get("Origin")&&req.headers.get("Origin")!==u.origin)return bad("Scoped demo only",403);
     const b=await future.load();
@@ -128,6 +140,7 @@ export default {async fetch(request,env){
   const target=env.PUPIL_STATE.get(env.PUPIL_STATE.idFromName("public-investor-demo-v2"));
   if(!url.pathname.startsWith("/api/future/"))return target.fetch(request);
   if(!getProfile(request.headers.get("X-Demo-Profile"))||!/^[a-f0-9]{32}$/.test(request.headers.get("X-Demo-Session")||""))return bad("Select a synthetic pupil.",403);
+  if(url.pathname==="/api/future/teaching-skills")return target.fetch(request);
   if(!futureEnabled(env)){
    if(url.pathname==="/api/future/teacher")return target.fetch(request);
    return json({error:"Future teaching is currently unavailable. Classic remains available.",stage:"ingress-disabled"},503);

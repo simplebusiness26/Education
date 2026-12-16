@@ -1,3 +1,5 @@
+import {loadSkillRegistry} from "./teaching-skill-registry.js";
+import {teachingSkills} from "./teaching-skills.js";
 import {material} from "./syllabus.js";
 import {practice,topics} from "./continuity.js";
 import {DATA} from "./curriculum.js";
@@ -89,9 +91,24 @@ export class DemoOrchestration{
   const storage=this.storage,live=this.live(),advanced=live&&(this.generative?this.env.ENABLE_FUTURE_ADVANCED_AI==="true":this.env.ENABLE_ADVANCED_AI==="true");
   const autonomous=this.autonomyEnabled&&(action==="start"||bundle.core.active?.autonomous===true);
   const personal=this.profile,preferences=bundle.preferences||personal?.preferences;
+  const skillRegistry=autonomous&&this.skillsScope&&this.env.ENABLE_DEMO_SKILLS_EDITOR==="true"?await loadSkillRegistry(storage,this.skillsScope):undefined;
+  const sentSkills=[];
   const presentation=(topicId,e)=>({...teachingPlan(personal,preferences,topicId,e?.source==="synthetic-entry-diagnostic"?undefined:e),...(this.generative?this.context?.(bundle,topics[topicId]):{})});
-  const support=personal?{initialEvidence:id=>baseline(personal,id),teachingContext:({objective,evidence})=>presentation(objective.id,evidence),guidePlan:(plan,{objective,evidence,stage})=>{if(stage!=="guided")return plan;const p=presentation(objective.id,evidence);const difficulty=p.level==="foundations"?1:p.level==="extension"||p.pace==="challenge"?3:2;return {...plan,difficulty};},authoredFallback:({objective,evidence,reason})=>explanation(DATA.topics[objective.id],presentation(objective.id,evidence),{intro:reason==="lesson-start",incorrect:reason==="incorrect-answer"||reason==="persistent-misconception"})}:{};
+  const support=personal?{initialEvidence:id=>baseline(personal,id),teachingContext:({objective,evidence})=>({...presentation(objective.id,evidence),...(autonomous?{teachingGuidance:{policy:"Use approved guidance as flexible pedagogical suggestions. Individual accommodations, curriculum, safety and evidence rules take precedence. Never impersonate a teacher or claim to inspect unseen work.",skills:teachingSkills({schoolId:SCHOOL,subject:objective.subject,profile:personal,evidence,registry:skillRegistry})}}:{})}),guidePlan:(plan,{objective,evidence,stage})=>{if(stage!=="guided")return plan;const p=presentation(objective.id,evidence);const difficulty=p.level==="foundations"?1:p.level==="extension"||p.pace==="challenge"?3:2;return {...plan,difficulty};},authoredFallback:({objective,evidence,reason})=>explanation(DATA.topics[objective.id],presentation(objective.id,evidence),{intro:reason==="lesson-start",incorrect:reason==="incorrect-answer"||reason==="persistent-misconception"})}:{};
   const {registry,providers}=createCloudflareProviders(this.env.AI,{syntheticOnly:true,freePlanVerified:live,generative:this.generative,capabilities:live?["routine","guard",...(advanced?["advanced"]:[])]:[]});
+  if(this.teachingTraceEnabled){
+   for(const role of ["routine","advanced"]){
+    const provider=providers[role];if(!provider||typeof provider.teach!=="function")continue;
+    const teach=provider.teach.bind(provider);
+    provider.teach=async c=>{
+     const skills=c.presentation?.teachingGuidance?.skills;
+     if(Array.isArray(skills))for(const s of skills.slice(0,12)){
+      if(typeof s.path==="string"&&/^[a-z/-]+\.md$/.test(s.path)&&Number.isSafeInteger(s.version)&&!sentSkills.some(x=>x.path===s.path&&x.version===s.version))sentSkills.push({path:s.path,version:s.version});
+     }
+     return teach(c);
+    };
+   }
+  }
   if(this.generative&&providers.intent){
    const screen=providers.intent.screen;
    providers.intent.screen=p=>screen({...p,objective:topics[bundle.core.active?.objectiveId]?.title,
@@ -106,13 +123,18 @@ export class DemoOrchestration{
    const old=await storage.get("state")||{version:1,revision:0,sessions:{},skills:{},events:[],ai:{date:"",count:0}};
    old.ai={date:q.day,count:q.used};await storage.put("state",old);return {ok:true};
   }},registry,providers,clock:this.clock,digest:this.digest,maxCalls:limit,allowLive:live,generative:this.generative,autonomous,whiteboardVersion:this.generative&&this.env.ENABLE_FUTURE_WHITEBOARD==="true"?1:0,inputPolicy:this.generative?message=>{const intent=classify(message);return intent==="welfare"||intent==="integrity"?intent:null;}:policy,...support,assessment:markAssessment,retention:updateRetention,admission:createAdmission({teachingSlots:1,safetySlots:1}),timeoutMs:this.generative?25000:7000});
-  return engine.execute(role==="teacher"?"demo-staff":"demo-pupil",{requestId:this.requestId(),action,expectedRevision:bundle.core.revision,...fields});
+  const result=await engine.execute(role==="teacher"?"demo-staff":"demo-pupil",{requestId:this.requestId(),action,expectedRevision:bundle.core.revision,...fields});
+  if(this.teachingTraceEnabled&&action!=="status"){
+   const turn=result.execution?.lastTurn;
+   this.teachingTrace=turn?.revision===result.revision?{revision:result.revision,skills:sentSkills,calls:turn.calls.map(({role,model,mode,result,durationMs})=>({role,model,mode,result,durationMs})),outcome:turn.outcome?.kind||"local"}:null;
+  }
+  return result;
  }
  async view(bundle,result){
   const k=bundle.activeKey;if(!k||!result.session)return null;
   const l=this.lesson(k.replace(/^revision:/,"")),t=topics[l.topicId],s=result.session;
   const e=result.evidence[t.id];
-  return {id:k,lessonId:l.id,mode:s.mode,subject:t.subject,title:t.title,fact:t.fact,sourceUrl:t.source,stage:s.stage==="awaiting-teacher"?"awaiting-help":s.stage,exhausted:s.exhausted===true,welfarePause:s.stage==="awaiting-teacher",index:s.question?.id||null,questionType:s.question?.type||null,question:s.question?.prompt||null,options:s.question?.options||[],attempts:s.correct+s.wrong,correct:s.correct,wrong:s.wrong,feedback:result.feedback.text,feedbackSource:result.feedback.source,...(this.generative?{diagram:result.feedback.diagram||null,interaction:s.question?.interaction||null,execution:result.execution}:{}),aiStatus:result.feedback.reason||null,complete:s.stage==="completed",previous:e?{correct:e.correct,wrong:e.wrong}:null,revision:result.revision,orchestrationVersion:VERSION};
+  return {id:k,lessonId:l.id,mode:s.mode,subject:t.subject,title:t.title,fact:t.fact,sourceUrl:t.source,stage:s.stage==="awaiting-teacher"?"awaiting-help":s.stage,exhausted:s.exhausted===true,welfarePause:s.stage==="awaiting-teacher",index:s.question?.id||null,questionType:s.question?.type||null,question:s.question?.prompt||null,options:s.question?.options||[],attempts:s.correct+s.wrong,correct:s.correct,wrong:s.wrong,feedback:result.feedback.text,feedbackSource:result.feedback.source,...(this.generative?{diagram:result.feedback.diagram||null,interaction:s.question?.interaction||null,execution:result.execution,...(this.teachingTraceEnabled&&this.teachingTrace?.revision===result.revision&&s.stage!=="awaiting-teacher"?{teachingTrace:this.teachingTrace}:{})}:{}),aiStatus:result.feedback.reason||null,complete:s.stage==="completed",previous:e?{correct:e.correct,wrong:e.wrong}:null,revision:result.revision,orchestrationVersion:VERSION};
  }
  lesson(id){return this.generative&&own(practice,id)?practice[id]:locate(DATA,id);}
  async start(bundle,id,mode){
