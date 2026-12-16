@@ -1,5 +1,9 @@
 # Instructions for all development agents
 
+**Latest founder-approved exception for the autonomous generative teaching build:** read [docs/BUILD-PLAN.md](docs/BUILD-PLAN.md) and the latest canonical shared log. Jamie is the full-stack implementation owner of the approved A/B scope; no intermediate founder/A approvals. Dot owns final independent integrated acceptance, repair/retest and guarded release. This supersedes earlier frontend-only ownership and approval sequence for this work, not safety, budget, branch protections or synthetic-only constraints.
+
+
+
 Read README and every file in docs before changing code. This repository is the shared truth, not individual chat histories. If specifications conflict, record the conflict in docs/DECISIONS.md and obtain founder agreement before changing a settled product requirement. Do not silently reinterpret the scope.
 
 ## Immediate milestone (founder-approved)
