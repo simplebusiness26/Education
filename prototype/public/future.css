@@ -178,3 +178,5 @@ body:not(.teaching) header{background:white}
 .investigation input[type=checkbox]{width:1.5rem}
 .investigation output{font-weight:bold}
 .reading,.generated-whiteboard:focus-visible,.investigation :focus-visible{outline:3px solid #246aac;outline-offset:2px}
+
+.teaching-trace{border:1px solid #b2bfce;background:#f1f5f9;color:#26374a;margin:.65rem 0 0;padding:.6rem;border-radius:.6rem;font-size:.78rem;overflow-wrap:anywhere}.teaching-trace p{margin:.25rem 0}.teaching-trace summary{cursor:pointer;font-weight:600}#skills-editor textarea{display:block;width:100%;box-sizing:border-box;min-height:7rem;font:inherit;margin:.35rem 0}.teacherTools{flex-wrap:wrap}
