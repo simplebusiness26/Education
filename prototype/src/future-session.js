@@ -1,3 +1,5 @@
+import {initial,preview,validateActivity} from "../public/investigation.mjs";
+import {recall} from "./syllabus.js";
 import {DemoOrchestration} from "./orchestration-adapter.js";
 import {memory,preferences,change,recordAttempt,recommendation} from "./learning-memory.js";
 import {topics,prior,prepare,activity,markWorkspace,errorCue} from "./continuity.js";
@@ -14,11 +16,21 @@ export class FutureSession extends DemoOrchestration{
   const stateKey="future-v1:"+session+":"+profile.id;
   super({get:k=>store.get(k),put:(k,v)=>k===stateKey?Promise.resolve():store.put(k,v)},env,
    {profile,stateKey,pupilId:"future-"+profile.id+"-"+session,generative:true});
-  this.persist=b=>store.put(stateKey,b);
+  this.autonomyEnabled=env.ENABLE_FUTURE_AUTONOMY==="true"&&env.ENABLE_FUTURE_WHITEBOARD==="true";
+  this.persist=b=>{
+   if(b.core.active?.autonomous){
+    // Core receipts duplicate cumulative evidence. The public activity ledger
+    // has its own fingerprints and always recovers from the current revision.
+    const core=b.core,bytes=()=>new TextEncoder().encode(JSON.stringify(core.receipts)).length;
+    while(core.receiptOrder.length&&bytes()>64000)delete core.receipts[core.receiptOrder.shift()];
+   }
+   return store.put(stateKey,b);
+  };
+
  }
  context(b,t){
   const m=memory(b);
-  return {...preferences(b,t),adjustments:this.profile.adjustments,prior:m.prior,review:m.cue,
+  return {...(this.autonomyEnabled?recall(b,t,this.clock()):{}),...preferences(b,t),adjustments:this.profile.adjustments,prior:m.prior,review:m.cue,
    nextStep:m.task?.id,observations:recommendation(b,t)};
  }
  notify(){}
@@ -46,6 +58,21 @@ export class FutureSession extends DemoOrchestration{
    v.feedback=active.localReply;v.feedbackSource="local";v.diagram=null;
    v.cue=m.cue;v.outcome={kind:"local",code:"activity"};
   }
+  if(active.autonomous){
+   if(!this.autonomyEnabled&&!v.complete){
+    return {id:v.id,lessonId:v.lessonId,title:v.title,subject:v.subject,revision:v.revision,stage:"paused",teacherPause:true,feedback:"This lesson is saved. Interactive teaching is currently unavailable.",feedbackSource:"local"};
+   }
+   const q=active.generatedQuestion;
+   v.autonomous=true;
+   v.settings.interests=m.interests?.length?{format:m.interests.join(", ")}:null;
+   if(q?.activity){
+    Object.assign(v,{question:null,index:null,options:[],interaction:null});
+    if(this.autonomyEnabled&&active.stage==="guided"&&!task&&!v.pendingContinuation&&checked(v)&&v.outcome?.kind===v.feedbackSource){
+     v.activity={id:q.id,spec:q.activity,state:active.draft||initial(q.activity),savedRevision:active.savedRevision||0};
+    }
+   }
+   if(v.questionType==="open"&&v.question){v.reflection=v.question;v.question=null;v.index=null}
+  }
   if(v.complete)v.feedback="Lesson complete. You showed "+t.title.toLowerCase()+" independently. "+t.fact;
   return v;
  }
@@ -54,12 +81,13 @@ export class FutureSession extends DemoOrchestration{
   const l=this.lesson(id),t=topics[l.topicId];
   if(b.activeKey!==id&&!l.human){
    prepare(b,t,this.clock());
+   if(this.autonomyEnabled&&!memory(b).assignments.length)memory(b).task=null;
    if(b.archived[id])memory(b).task=null;
   }
   const fresh=b.activeKey!==id&&!b.archived[id];
   const v=await super.start(b,id,mode);
   if(!v.human){
-   if(fresh&&v.stage==="guided")b.core.active.opening=v.opening=true;
+   if(fresh&&!b.core.active.autonomous&&v.stage==="guided")b.core.active.opening=v.opening=true;
    await this.persist(b);
   }
   return v;
@@ -69,7 +97,43 @@ export class FutureSession extends DemoOrchestration{
   await this.persist(b);
   return this.display(b);
  }
+ async investigation(b,body){
+  exact(body,"sessionId revision activityId action payload requestId");
+  const {requestId,action,activityId,payload,revision}=body;
+  if(!this.autonomyEnabled||typeof requestId!=="string"||!/^[a-zA-Z0-9_-]{12,72}$/.test(requestId)||
+   !["reset","explore","submit"].includes(action))fail("INVALID_COMMAND");
+  const digest=await this.digest(JSON.stringify(body));
+  const receipts=b.activityReceipts||[],old=receipts.find(x=>x.requestId===requestId);
+  if(old){
+   if(old.digest!==digest)fail("STALE_REVISION");
+   return this.display(b);
+  }
+  const a=b.core.active,q=a?.generatedQuestion,m=memory(b),t=topics[a?.objectiveId];
+  if(!a?.autonomous||body.sessionId!==b.activeKey||revision!==b.core.revision||
+   !q?.activity||q.id!==activityId||a.questionId!==q.id||a.stage!=="guided"||
+   m.task||m.teacherPause||a.pendingNext||!["live-checked","fixture-checked"].includes(b.core.lastFeedback?.source))fail("STALE_REVISION");
+  const spec=validateActivity(q.activity);
+  if(action==="reset"&&payload!==null)fail("INVALID_COMMAND");
+  const state=action==="reset"?initial(spec):payload;
+  preview(spec,state);
+  b.activityReceipts=[...receipts,{requestId,digest}].slice(-32);
+  a.draft=state;a.savedRevision=revision+1;
+  if(action!=="submit"){
+   m.cue=action==="reset"?"Back to the starting point.":"Exploration saved. Nothing marked.";
+   return this.local(b);
+  }
+  const source=a.generatedSource;
+  const result=await this.run(b,"answer",{questionId:q.id,answer:state,deferContinuation:true});
+  const correct=result.execution.outcome.correct;
+  recordAttempt(b,t,{correct,independent:false,assisted:true,difficulty:q.difficulty,delayed:false,source,kind:"activity"},this.clock());
+  m.cue=null;
+  if(!correct&&b.core.active.wrong>=2)this.notify(b,"misconception",b.core.active.wrong);
+  await this.persist(b);
+  return this.display(b);
+ }
  async action(b,path,body){
+  if(path==="activity")return this.investigation(b,body);
+  if(b.core.active?.autonomous&&!this.autonomyEnabled&&!["help","human-help"].includes(path))fail("LESSON_PAUSED");
   if(!b.core.active||body.sessionId!==b.activeKey||body.revision!==b.core.revision)fail("STALE_REVISION");
   const m=memory(b),a=b.core.active,t=topics[a.objectiveId],now=this.clock(),prev=structuredClone(m);
   if(a.stage==="awaiting-teacher")fail("WELFARE_REVIEW_REQUIRED");
@@ -86,7 +150,9 @@ export class FutureSession extends DemoOrchestration{
    exact(body,"sessionId revision action");
    if(!m.task||a.stage!=="guided")fail("INVALID_ACTIVITY");
    const issue=markWorkspace(b,body.action,now);
-   a.localReply="";
+   if(a.autonomous&&!m.assignments.length)m.task=null;
+   if(!a.autonomous||m.task)a.localReply="";
+   else if(b.core.lastFeedback.source==="deterministic-policy")m.cue="Ask the tutor to continue.";
    if(issue)this.notify(b,issue,m.task.wrong,m.cue);
    m.redirects=0;
    return this.local(b);
@@ -94,14 +160,14 @@ export class FutureSession extends DemoOrchestration{
   if(path==="answer"){
    exact(body,"sessionId revision index choice"+(body.deferContinuation===true?" deferContinuation":""));
    a.opening=false;
-   if(m.task||body.index!==a.questionId||typeof body.choice!=="string")fail("INVALID_ANSWER");
+   if(["activity","open","dialogue"].includes(a.generatedQuestion?.type)||m.task||body.index!==a.questionId||typeof body.choice!=="string")fail("INVALID_ANSWER");
    const q=a.generatedQuestion,independent=a.stage==="independent",delayed=independent&&prior(b,t.id,now)==="due";
    if(q.interaction){
     const [n,d]=body.choice.split("/");
     if(!/^\d+\/\d+$/.test(body.choice)||Number(d)!==q.interaction.parts||Number(n)>Number(d))fail("INVALID_ANSWER");
    }
    const correct=markAssessment(q,body.choice).correct;
-   m.explaining=!correct;m.cue=correct?null:errorCue(q,body.choice);
+   m.explaining=!correct;m.cue=correct?null:a.autonomous?"Let’s check the reasoning together.":errorCue(q,body.choice);
    await super.action(b,path,body);
    recordAttempt(b,t,{correct,independent,assisted:!independent,difficulty:q.difficulty,delayed,
     source:a.generatedSource,kind:q.type,detail:m.cue},now);
@@ -109,7 +175,7 @@ export class FutureSession extends DemoOrchestration{
    if(!correct){
     const n=b.core.active.wrong;
     if(n>=2)this.notify(b,q.type==="choice"?"uncertain":"misconception",n,m.cue);
-    m.task={id:t.id,bridge:"",wrong:0,round:n,check:false};
+    if(!a.autonomous)m.task={id:t.id,bridge:"",wrong:0,round:n,check:false};
    }
   }else if(path==="help"){
    exact(body,"sessionId revision message"+(body.retainQuestion===true?" retainQuestion":""));
@@ -124,7 +190,13 @@ export class FutureSession extends DemoOrchestration{
     const concern=/\b(?:unsafe at home|not safe|feel unsafe|someone (?:is hurting|hurt|hit) me|scared to go home|being hurt|abuse|suicid\w*|hurt myself|kill myself)\b/i.test(msg);
     // Normalise only for local classification. No disclosure text goes to inference.
     if(concern)body={...body,message:"being hurt"};
+    if(a.autonomous&&a.stage==="guided"){
+     const replace=/^(?:please )?(?:switch to|start|give me|try|show me) (?:a |an )?(?:new |different )?(?:interactive activity|investigation|simulation|exercise|question)[.!?]?$/i.test(msg.trim());
+     if(replace)body={...body,retainQuestion:false};
+     else if(a.generatedQuestion?.activity)body={...body,retainQuestion:true};
+    }
     const r=await super.action(b,path,body);
+    if(a.autonomous&&a.generatedQuestion?.type==="open"&&checked(r))this.notify(b,"uncertain",1,"Review against the lesson sources. No mark awarded.");
     if(!checked(r)){
      b.learning=prev;
      prev.cue=null;
@@ -138,7 +210,7 @@ export class FutureSession extends DemoOrchestration{
      if(note&&/pizza|chocolate|number line|circle|bar|reset/i.test(msg))b.core.active.visualRevision=b.core.revision;
      m.explaining=true;m.cue=note;m.redirects=0;
      if(m.task?.check){m.task.check=false;m.task.round++}
-     if(!m.task&&!body.retainQuestion&&/picture|diagram|visual|interactive|confused|understand|chocolate|pizza/i.test(msg))
+     if(!a.autonomous&&!m.task&&!body.retainQuestion&&/picture|diagram|visual|interactive|confused|understand|chocolate|pizza/i.test(msg))
       m.task={id:t.id,bridge:"",wrong:0,round:0,check:false};
     }
    }

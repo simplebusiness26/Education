@@ -1,3 +1,4 @@
+import {material} from "./syllabus.js";
 import {practice,topics} from "./continuity.js";
 import {DATA} from "./curriculum.js";
 import {locate,variant,classify} from "./engine.js";
@@ -86,6 +87,7 @@ export class DemoOrchestration{
   // Classic keeps its existing limit; Future leaves daily admission to Workers AI.
   const limit=LIMIT;
   const storage=this.storage,live=this.live(),advanced=live&&(this.generative?this.env.ENABLE_FUTURE_ADVANCED_AI==="true":this.env.ENABLE_ADVANCED_AI==="true");
+  const autonomous=this.autonomyEnabled&&(action==="start"||bundle.core.active?.autonomous===true);
   const personal=this.profile,preferences=bundle.preferences||personal?.preferences;
   const presentation=(topicId,e)=>({...teachingPlan(personal,preferences,topicId,e?.source==="synthetic-entry-diagnostic"?undefined:e),...(this.generative?this.context?.(bundle,topics[topicId]):{})});
   const support=personal?{initialEvidence:id=>baseline(personal,id),teachingContext:({objective,evidence})=>presentation(objective.id,evidence),guidePlan:(plan,{objective,evidence,stage})=>{if(stage!=="guided")return plan;const p=presentation(objective.id,evidence);const difficulty=p.level==="foundations"?1:p.level==="extension"||p.pace==="challenge"?3:2;return {...plan,difficulty};},authoredFallback:({objective,evidence,reason})=>explanation(DATA.topics[objective.id],presentation(objective.id,evidence),{intro:reason==="lesson-start",incorrect:reason==="incorrect-answer"||reason==="persistent-misconception"})}:{};
@@ -95,7 +97,7 @@ export class DemoOrchestration{
    providers.intent.screen=p=>screen({...p,objective:topics[bundle.core.active?.objectiveId]?.title,
     context:"Relevant analogies including games, learning adjustments, questions and rest requests are on task. Welfare takes priority."});
   }
-  const engine=createOrchestrator({auth:{resolve:async token=>token==="demo-pupil"||token==="demo-staff"?{schoolId:SCHOOL,pupilId:this.pupilId,role:token==="demo-staff"?"teacher":"pupil"}:null},curriculum:{load:async(s,id)=>s===SCHOOL?objective(id,!!personal,this.generative):null},schedule:{authorise:async p=>p.schoolId===SCHOOL&&p.pupilId===this.pupilId&&(topicMap.has(p.objectiveId)||this.generative&&own(practice,p.objectiveId))&&["lesson","revision"].includes(p.mode)},store:{transact:async(scope,fn)=>{if(scope!==this.scope)throw err("ACCESS_DENIED");const x=await fn(copy(bundle.core));bundle.core=x.state;await storage.put(this.stateKey,bundle);return x.result;}},budget:{reserve:async r=>{
+  const engine=createOrchestrator({auth:{resolve:async token=>token==="demo-pupil"||token==="demo-staff"?{schoolId:SCHOOL,pupilId:this.pupilId,role:token==="demo-staff"?"teacher":"pupil"}:null},curriculum:{load:async(s,id)=>s===SCHOOL?autonomous?material(id,SCHOOL):objective(id,!!personal,this.generative):null},schedule:{authorise:async p=>p.schoolId===SCHOOL&&p.pupilId===this.pupilId&&(topicMap.has(p.objectiveId)||this.generative&&own(practice,p.objectiveId))&&["lesson","revision"].includes(p.mode)},store:{transact:async(scope,fn)=>{if(scope!==this.scope)throw err("ACCESS_DENIED");const x=await fn(copy(bundle.core));bundle.core=x.state;await storage.put(this.stateKey,bundle);return x.result;}},budget:{reserve:async r=>{
    if(this.generative)return {ok:true}; // Per-turn validation and timing remain in the engine.
    const q=await this.quota(),k=r.requestId+"/"+r.ordinal;
    if(r.day!==q.day||q.used+r.units>limit||q.reservations.includes(k))return {ok:false};
@@ -103,7 +105,7 @@ export class DemoOrchestration{
    // Preserve cap in older demo if rolled back. Do not modify its learning record.
    const old=await storage.get("state")||{version:1,revision:0,sessions:{},skills:{},events:[],ai:{date:"",count:0}};
    old.ai={date:q.day,count:q.used};await storage.put("state",old);return {ok:true};
-  }},registry,providers,clock:this.clock,digest:this.digest,maxCalls:limit,allowLive:live,generative:this.generative,whiteboardVersion:this.generative&&this.env.ENABLE_FUTURE_WHITEBOARD==="true"?1:0,inputPolicy:this.generative?message=>{const intent=classify(message);return intent==="welfare"||intent==="integrity"?intent:null;}:policy,...support,assessment:markAssessment,retention:updateRetention,admission:createAdmission({teachingSlots:1,safetySlots:1}),timeoutMs:this.generative?25000:7000});
+  }},registry,providers,clock:this.clock,digest:this.digest,maxCalls:limit,allowLive:live,generative:this.generative,autonomous,whiteboardVersion:this.generative&&this.env.ENABLE_FUTURE_WHITEBOARD==="true"?1:0,inputPolicy:this.generative?message=>{const intent=classify(message);return intent==="welfare"||intent==="integrity"?intent:null;}:policy,...support,assessment:markAssessment,retention:updateRetention,admission:createAdmission({teachingSlots:1,safetySlots:1}),timeoutMs:this.generative?25000:7000});
   return engine.execute(role==="teacher"?"demo-staff":"demo-pupil",{requestId:this.requestId(),action,expectedRevision:bundle.core.revision,...fields});
  }
  async view(bundle,result){
@@ -120,6 +122,11 @@ export class DemoOrchestration{
   if(this.generative&&bundle.activeKey&&bundle.activeKey!==k&&bundle.core.active&&bundle.core.active.stage!=="completed")throw err("COMPLETE_CURRENT_LESSON");
   if(l.human)return {human:true,lesson:l,activity:DATA.topics[l.topicId].fact};
   if(bundle.activeKey===k)return this.view(bundle,await this.run(bundle,"status"));
+  if(bundle.core.active?.autonomous&&bundle.core.active.stage==="completed"){
+   const {stage,objectiveId,objectiveVersion,mode,correct,wrong,support}=bundle.core.active;
+   bundle.core.active={autonomous:true,stage,objectiveId,objectiveVersion,mode,correct,wrong,support,used:[]};
+   bundle.core.lastFeedback={source:"deterministic-policy",text:"Completed",sourceIds:[]};
+  }
   if(bundle.activeKey&&bundle.core.active){bundle.archived[bundle.activeKey]={active:bundle.core.active,feedback:bundle.core.lastFeedback};}
   bundle.activeKey=k;bundle.core.active=null;bundle.core.lastFeedback=undefined;
   if(own(bundle.archived,k)){const a=bundle.archived[k];bundle.core.active=a.active;bundle.core.lastFeedback=a.feedback;delete bundle.archived[k];bundle.core.revision++;await this.storage.put(this.stateKey,bundle);return this.view(bundle,await this.run(bundle,"status"));}

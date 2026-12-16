@@ -1,3 +1,4 @@
+import {mountActivity} from "./activity-view.mjs";
 import {checkedTeachingDiagram,appendTeachingDiagram,diagramDescription,recoverCards} from "./whiteboard-turn.mjs";
 const el=id=>document.getElementById(id);
 const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;};
@@ -312,7 +313,8 @@ function rememberCard(s,turn,lines,diagram){
  const key=scope()+"/cards";
  try{
   if(s.welfarePause){sessionStorage.removeItem(key);return}
-  const cards=recoverCards(JSON.parse(sessionStorage.getItem(key)||"[]"),s.revision);
+  const raw=sessionStorage.getItem(key)||"[]";
+  const cards=raw.length<=100000?recoverCards(JSON.parse(raw),s.revision):[];
   if(!log.childElementCount){
    for(const card of cards){
     const old=node("div",null,"activity");
@@ -359,15 +361,18 @@ function render(s){
   for(const [name,value] of Object.entries(s.settings)){
    if(value)prefs.append(node("p",name+" · "+[value.methods?.join(" + ")||value.format,value.pace,value.scaffold].filter(Boolean).join(" · ")));
   }
+  prefs.append(node("small","Microphone and handwriting uploads are off. Type below. Read aloud uses your device when available."));
   el("options").hidden=false;el("speak").hidden=false;el("requests").hidden=!!s.complete||!!s.pendingContinuation;
   el("settings").append(node("p","Now · "+[(s.plan.methods||[s.plan.format]).join(" + "),s.plan.pace+" pace",s.plan.scaffold+" support",s.suggestion].filter(Boolean).join(" · ")));
   el("speak").onclick=()=>{
    if(!window.speechSynthesis)return status("Read-aloud unavailable on this device.");
    if(speechSynthesis.speaking){speechSynthesis.cancel();el("speak").textContent="Read aloud";return}
    let description="";try{description=diagramDescription(checkedTeachingDiagram(s))}catch{}
-   const voice=new SpeechSynthesisUtterance([s.cue,s.feedback,description,s.workspace?.kind==="pizza-sharing"?"Tap three quarters to share with a friend.":s.workspace?.caption,s.workspace?.kind==="pizza-sharing"?"":s.workspace?.prompt||s.question,...(s.options||[])].filter(Boolean).join(". "));
+   const voice=new SpeechSynthesisUtterance([s.cue,s.feedback,description,s.reflection,s.activity?.spec.title,s.activity?.spec.instructions,s.activity?.spec.scene?.description,el("assessment").querySelector("output")?.textContent,s.workspace?.kind==="pizza-sharing"?"Tap three quarters to share with a friend.":s.workspace?.caption,s.workspace?.kind==="pizza-sharing"?"":s.workspace?.prompt||s.question,...(s.options||[])].filter(Boolean).join(". "));
    voice.lang="en-GB";voice.rate=s.plan.pace==="short"?.85:1;
-   voice.onend=voice.onerror=()=>{el("speak").textContent="Read aloud"};
+   const focus=log.lastElementChild;
+   voice.onstart=()=>focus?.classList.add("reading");
+   voice.onend=voice.onerror=()=>{focus?.classList.remove("reading");el("speak").textContent="Read aloud"};
    el("speak").textContent="Stop audio";speechSynthesis.speak(voice);
   };
  }
@@ -379,7 +384,13 @@ function render(s){
   el("nextLesson").hidden=!next;
  }
  if(s.human){el("conversation").append(node("p","This is a supervised, human-led activity. It is not marked complete by AI."));return;}
- if(s.welfarePause){log.replaceChildren();el("message").value=""}
+ if(s.welfarePause){
+  log.replaceChildren();el("message").value="";window.speechSynthesis?.cancel();
+  try{
+   const prefix=session+"/"+profile.id+"/";
+   for(const k of Object.keys(sessionStorage))if(k.startsWith(prefix))sessionStorage.removeItem(k);
+  }catch{}
+ }
  const identity=scope()+"/"+s.revision;
  if(lastTurn!==identity||!log.childElementCount){
  lastTurn=identity;
@@ -398,7 +409,8 @@ function render(s){
  let diagram=null;
  try{diagram=checkedTeachingDiagram(s);appendTeachingDiagram(turn,diagram,draw)}
  catch{diagram=null;const fallback="The diagram is unavailable. You can still use the explanation above.";turn.append(node("p",fallback));lines.push(fallback)}
- rememberCard(s,turn,lines,diagram);log.append(turn);}
+ rememberCard(s,turn,lines,diagram);log.append(turn);
+ while(log.childElementCount>20)log.firstElementChild.remove();}
  if(s.complete){if(s.dueAt)el("conversation").append(node("p","Revisit on "+new Date(s.dueAt).toLocaleDateString("en-GB")));status("Lesson complete · independent evidence saved.");return;}
  if(s.welfarePause||s.stage==="awaiting-help"){status("Teaching paused for welfare review. No live school staff are connected.");return;}
  if(s.stage==="paused"){status("Lesson paused. No staff connected.");if(s.teacherPause)return;const b=node("button","Resume adult demonstration");b.onclick=()=>run(async()=>show(await request("future/resume",{sessionId:s.id,revision:s.revision,confirm:"ADULT DEMO RESUME"})));el("assessment").append(b);return;}
@@ -419,6 +431,17 @@ function render(s){
   b.className="primary";
   el("assessment").append(node("p",s.feedback?.includes("?")?"Reply below or try the activity.":"What do you remember? Reply below or try the activity."),b);
   return;
+ }
+ if(s.reflection)el("assessment").append(node("h3",s.reflection),node("p","Reply below for feedback. A teacher reviews open responses in a supervised lesson. No automatic mark."));
+ if(s.activity&&s.stage==="guided"&&s.outcome?.kind===s.feedbackSource&&["live-checked","fixture-checked"].includes(s.feedbackSource)){
+  try{
+   mountActivity(el("assessment"),s,scope(),(event,key)=>run(async()=>{
+    const next=await request("future/activity",{sessionId:s.id,revision:s.revision,...event});
+    try{sessionStorage.removeItem(key)}catch{}
+    show(next);
+    if(next.pendingContinuation&&next.outcome?.code==="continuation-required")await advance(next);
+   }));
+  }catch{el("assessment").append(node("p","This activity can’t be shown. Your saved work is safe. Ask for a text explanation below."))}
  }
  if(s.workspace)workspace(s,el("assessment"));
  if(s.question){const a=el("assessment");a.append(node("h3",s.stage==="independent"?"Independent check":"Try this"));a.append(node("p",s.question));const draftKey=scope()+"/answer/"+s.index+"/"+s.questionType;

@@ -32,6 +32,8 @@ export function appendTeachingDiagram(host,diagram,drawLegacy) {
   if(d.version===1){
     const figure=renderWhiteboard(host,d);
     figure.className="generated-whiteboard";
+    const svg=figure.querySelector?.("svg");
+    if(svg){svg.style.minWidth=d.width+"px";figure.tabIndex=0}
     return figure;
   }
   const heading=host.ownerDocument.createElement("strong");
@@ -47,12 +49,12 @@ export function diagramDescription(d) {
 export function recoverCards(raw,revision) {
   if(!Array.isArray(raw))return [];
   return raw.filter(c=>c&&Number.isSafeInteger(c.revision)&&c.revision>=0&&c.revision<revision&&
-    Array.isArray(c.lines)&&c.lines.every(line=>typeof line==="string")).slice(-9).map(c=>{
+    Array.isArray(c.lines)&&c.lines.length<=8&&c.lines.every(line=>typeof line==="string"&&line.length<=1200)&&c.lines.join("").length<=2400).slice(-9).map(c=>{
     let diagram=null;
     try{
       // Pre-v1 cards can contain only old bounded fraction diagrams.
       if(CHECKED.has(c.diagramSource)||c.diagram&&!Object.hasOwn(c.diagram,"version"))diagram=normalizeDiagram(c.diagram);
     }catch{}
-    return {...c,diagram};
+    return {revision:c.revision,lines:c.lines,diagram,diagramSource:c.diagramSource};
   });
 }
