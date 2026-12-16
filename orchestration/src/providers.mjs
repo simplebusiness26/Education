@@ -23,14 +23,20 @@ function lessonContract(c){
  const planned=Array.from({length:50},(_,i)=>{const denominator=3+i%11,numerator=1+Math.floor(i/11)%(denominator-1),multiplier=2+Math.floor(i/11)%5;return {kind:"equivalent-numerator",numerator,denominator,multiplier};})
   .filter(e=>e.numerator*2!==e.denominator&&!used.some(q=>typeof q==="string"&&q.toLowerCase().startsWith("complete "+e.numerator+"/"+e.denominator+" = ?/"+e.denominator*e.multiplier+".")));
  const e=planned[c.retryFormat&&planned.length>1?1:0]||{kind:"equivalent-numerator",numerator:1,denominator:3,multiplier:2};
+ // For a retained fractions task, anchor the explanation to a worked fraction
+ // different from both the active assessment and the schema-only exercise.
+ const retained=fractions&&c.retainQuestion&&typeof c.retainedPrompt==="string"?c.retainedPrompt.match(/^(?:Complete|Select) (\d+)\/(\d+)\b/):null;
+ const worked=retained?[[2,4],[2,5],[3,8],[3,5],[4,7]].filter(([n,d])=>n*Number(retained[2])!==d*Number(retained[1])&&n*e.denominator!==d*e.numerator)[c.retryAcademic?1:0]:null;
  const example={text:guided?"Write a short explanation for this objective here.":"Try this new check by yourself.",sourceIds:[sourceId],
-  diagram:fractions&&guided?{kind,parts:4,selected:2,label:"Two of four pieces"}:null,
+  diagram:fractions&&guided?{kind,parts:worked?.[1]??4,selected:worked?.[0]??2,label:worked?worked[0]+" of "+worked[1]+" equal parts":"Two of four pieces"}:null,
   exercise:fractions?e:{kind:"choice",prompt:"Write a question about the source here",options:["First distinct choice","Second distinct choice","Third distinct choice"],answer:"First distinct choice"}};
  return " OUTPUT CONTRACT: Send a single JSON object with these exact keys and JSON types, not prose or Markdown. Shape example only; create your own accurate content and do not repeat a used question. "+JSON.stringify(example)+
   (fractions?" For fractions, use the exact exercise integers shown in this output contract. They were selected to avoid repeating an earlier question. Generate the teaching explanation yourself, but never solve that exercise in the explanation.":"")+
   ". The diagram is "+(fractions&&guided?"required, with integer counts; its fraction must be a different example from the exercise. Use the requested representation if appropriate; otherwise try a different worked example.":"always null at this stage.")+
   " Use only real source IDs from the request and keep the explanation short. No extra keys, answer keys in the explanation, angle brackets, links or LaTeX."+
-  (c.retryFormat?" A prior attempt failed this exact output contract. Match the key names, types, source IDs and required diagram now.":"");
+  (worked?" For the retained task, the supplied exercise object is schema-only and will not be shown. Use the exact worked-example diagram counts above and explain those same counts in the requested representation. Do not display, solve or use the retained assessment as your worked example.":"")+
+  (c.retryFormat?" A prior attempt failed this exact output contract. Match the key names, types, source IDs and required diagram now.":"")+
+  (c.retryAcademic?" The earlier explanation did not pass academic review. Use this different worked example, check its arithmetic, and keep the original assessment unanswered.":"");
 }
 export function makeModelProvider(run,model){
  if(typeof run!=="function"||typeof model!=="string"||!model)throw Error("INVALID_PROVIDER");

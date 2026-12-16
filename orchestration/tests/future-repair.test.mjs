@@ -6,13 +6,13 @@ import {markAssessment,updateRetention} from "../src/assessment.mjs";
 import {createMemoryStore,createReferenceBudget} from "../src/resources.mjs";
 import {makeModelProvider} from "../src/providers.mjs";
 const objective={id:"mathematics-1",schoolId:"school",version:"v1",approved:true,subject:"Maths",title:"Equivalent fractions",sources:[{id:"ref",version:"v1",licence:"demo",excerpt:"Multiply numerator and denominator by the same factor."}],fallback:"Use equivalent fractions.",questions:[{id:"q1",type:"numeric",prompt:"Complete 1/2 = ?/4",answer:2,tolerance:0,difficulty:2,hint:"Multiply both numbers."}]};
-function fixture({limit=80,screenFail=null,failNext=false,screenLabel="SAFE",rejectNext=false}={}){
- let n=0,calls=0,broken=failNext;
- const teach=async c=>{calls++;const i=++n;if(i>1&&broken)throw Object.assign(Error("timeout"),{code:"PROVIDER_TIMEOUT"});return {text:i===1?"Welcome. Today we'll learn equivalent fractions.":c.stage==="independent"?"Try this independently.":"Imagine equal chocolate bar pieces.",sourceIds:["ref"],diagram:c.stage==="independent"?null:{kind:i===1?"circle":"bar",parts:4,selected:2,label:i===1?"Pizza":"Chocolate"},exercise:{kind:"equivalent-numerator",numerator:i===1?1:2,denominator:i===1?4:5,multiplier:i===1?2:3}}};
+function fixture({limit=80,screenFail=null,failNext=false,screenLabel="SAFE",rejectNext=false,rejectFirstHelp=false}={}){
+ let n=0,calls=0,broken=failNext;const teaching=[],reviews=[],screens=[];
+ const teach=async c=>{teaching.push(c);calls++;const i=++n;if(i>1&&broken)throw Object.assign(Error("timeout"),{code:"PROVIDER_TIMEOUT"});return {text:i===1?"Welcome. Today we'll learn equivalent fractions.":c.stage==="independent"?"Try this independently.":"Imagine equal chocolate bar pieces.",sourceIds:["ref"],diagram:c.stage==="independent"?null:{kind:i===1?"circle":"bar",parts:4,selected:2,label:i===1?"Pizza":"Chocolate"},exercise:{kind:"equivalent-numerator",numerator:i===1?1:2,denominator:i===1?4:5,multiplier:i===1?2:3}}};
  const registry=Object.fromEntries([["routine","teach"],["academic","verify"],["safety","screen"],["intent","screen"]].map(([r,capability])=>[r,{id:r,capability,enabled:true,mode:"fixture",units:1}]));
  const budget=createReferenceBudget({globalDaily:limit,schoolDaily:limit,pupilDaily:limit});
- const engine=createOrchestrator({auth:{resolve:async actor=>({schoolId:"school",pupilId:"pupil",role:actor==="teacher"?"teacher":"pupil"})},curriculum:{load:async()=>objective},schedule:{authorise:async()=>true},store:createMemoryStore(initialState),budget,registry,providers:{routine:{teach},academic:{verify:async()=>{calls++;return rejectNext&&n>1?"REJECT":"PASS"}},intent:{screen:async p=>{calls++;if(screenFail)throw Object.assign(Error("screen"),{code:screenFail});assert.equal(p.objective,objective.title);return screenLabel}},safety:{screen:async()=>{calls++;return "SAFE"}}},digest:async s=>createHash("sha256").update(s).digest("hex"),maxCalls:limit,assessment:markAssessment,retention:updateRetention,generative:true});
- return {exec:(action,expectedRevision,fields={},rid,actor="pupil")=>engine.execute(actor,{requestId:rid||"r-"+action+"-"+expectedRevision,action,expectedRevision,...fields}),calls:()=>calls,allow:()=>{broken=false}};
+ const engine=createOrchestrator({auth:{resolve:async actor=>({schoolId:"school",pupilId:"pupil",role:actor==="teacher"?"teacher":"pupil"})},curriculum:{load:async()=>objective},schedule:{authorise:async()=>true},store:createMemoryStore(initialState),budget,registry,providers:{routine:{teach},academic:{verify:async c=>{reviews.push(c);calls++;return rejectNext&&n>1||rejectFirstHelp&&n===2?"REJECT":"PASS"}},intent:{screen:async p=>{calls++;if(screenFail)throw Object.assign(Error("screen"),{code:screenFail});assert.equal(p.objective,objective.title);return screenLabel}},safety:{screen:async p=>{screens.push(p.kind);calls++;return "SAFE"}}},digest:async s=>createHash("sha256").update(s).digest("hex"),maxCalls:limit,assessment:markAssessment,retention:updateRetention,generative:true});
+ return {exec:(action,expectedRevision,fields={},rid,actor="pupil")=>engine.execute(actor,{requestId:rid||"r-"+action+"-"+expectedRevision,action,expectedRevision,...fields}),calls:()=>calls,teaching,reviews,screens,allow:()=>{broken=false}};
 }
 const start=f=>f.exec("start",0,{objectiveId:objective.id,mode:"lesson"});
 test("context-aware clarification can retain the guided question and reserves checked teaching package",async()=>{
@@ -58,4 +58,39 @@ test("numerator entry accepts a matching full fraction and rejects wrong denomin
 test("unknown provider screening label is an unavailable screening result",async()=>{
  const p=makeModelProvider(async()=>({response:"unknown"}),"fixture");
  await assert.rejects(p.screen({kind:"input",text:"Hello"}),/INVALID_SCREEN_RESULT/);
+});
+test("retained-question help regenerates once after an explicit academic rejection and guards only the approved explanation",async()=>{
+ const f=fixture({rejectFirstHelp:true}),s=await start(f),q=s.session.question;
+ const h=await f.exec("help",s.revision,{message:"Could we use a chocolate bar and a diagram?",retainQuestion:true});
+ assert.equal(h.feedback.source,"fixture-checked");
+ assert.deepEqual(h.session.question,q);
+ assert.equal(f.teaching.length,3);
+ assert.equal(f.teaching[1].retainedPrompt,q.prompt);
+ assert.equal(f.teaching[2].retryAcademic,true);
+ assert.equal(f.teaching[2].retryFormat,undefined);
+ assert.deepEqual(f.reviews.slice(1).map(x=>x.candidate.question.id),[q.id,q.id]);
+ assert.equal(f.screens.filter(x=>x==="output").length,2); // Opening + one approved explanation.
+});
+test("two academic rejections preserve the retained question and never release unchecked help",async()=>{
+ const f=fixture({rejectNext:true}),s=await start(f),q=s.session.question;
+ const h=await f.exec("help",s.revision,{message:"Show a chocolate bar",retainQuestion:true});
+ assert.equal(h.execution.outcome.code,"academic-rejected");
+ assert.deepEqual(h.session.question,q);
+ assert.equal(f.teaching.length,3);
+ assert.equal(f.screens.filter(x=>x==="output").length,1); // Checked opening only.
+ assert.notEqual(h.feedback.source,"fixture-checked");
+});
+test("retained fractions prompt uses a different worked example, including on academic retry",async()=>{
+ const prompts=[];
+ const model=makeModelProvider(async(_key,args)=>{prompts.push(args.messages[0].content);return {response:{text:"Test",sourceIds:["ref"],diagram:null,exercise:{}}};},"fixture");
+ const c={generative:true,objectiveId:"mathematics-1",stage:"guided",sources:[{id:"ref"}],presentation:{shape:"bar"},retainQuestion:true,retainedPrompt:"Complete 1/2 = ?/8. Enter the missing numerator."};
+ await model.teach(c);
+ await model.teach({...c,retryAcademic:true});
+ for(const prompt of prompts){
+  const d=JSON.parse(prompt.match(/"diagram":(\{[^}]+\})/)[1]);
+  assert.equal(d.kind,"bar");
+  assert.notEqual(d.selected*2,d.parts);
+  assert.match(prompt,/schema-only/);
+ }
+ assert.notEqual(prompts[0].match(/"diagram":(\{[^}]+\})/)[1],prompts[1].match(/"diagram":(\{[^}]+\})/)[1]);
 });
