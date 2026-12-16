@@ -2,7 +2,7 @@
 import http from "node:http";
 import {readFile} from "node:fs/promises";
 import {fixture} from "./fixture.mjs";
-const {serve}=fixture();
+const {serve}=fixture({whiteboard:process.env.FIXTURE_WHITEBOARD==="1"});
 http.createServer(async(req,res)=>{
  try{
   if(req.url.startsWith("/api/")){
@@ -11,9 +11,9 @@ http.createServer(async(req,res)=>{
    res.writeHead(response.status,Object.fromEntries(response.headers));res.end((await response.text()).replaceAll("live-checked","fixture-checked").replaceAll("demo event","fixture event"));return;
   }
   const path=req.url==="/"?"/index.html":req.url;
-  if(!/^\/[\w-]+\.(js|html|css)$/.test(path))throw Error();
+  if(!/^\/[\w-]+\.(m?js|html|css)$/.test(path))throw Error();
   const file=await readFile((path==="/test.html"?"support":"public")+path,"utf8");
-  res.setHeader("Content-Type",path.endsWith(".js")?"text/javascript":path.endsWith(".css")?"text/css":"text/html");
+  res.setHeader("Content-Type",/\.m?js$/.test(path)?"text/javascript":path.endsWith(".css")?"text/css":"text/html");
   res.end(file.replace("<body>",'<body><strong>LOCAL MODEL FIXTURE · no hosted AI</strong>').replaceAll("Verified live AI response","Fixture response").replaceAll("Future · live AI test","Future fixture"));
  }catch{res.writeHead(404);res.end()}
 }).listen(4187,"127.0.0.1");

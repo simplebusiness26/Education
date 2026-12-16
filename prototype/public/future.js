@@ -1,3 +1,4 @@
+import {checkedTeachingDiagram,appendTeachingDiagram,diagramDescription,recoverCards} from "./whiteboard-turn.mjs";
 const el=id=>document.getElementById(id);
 const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;};
 let profile=null,session=null,lesson=null,periods=[],enabled=false,busy=false;
@@ -307,20 +308,20 @@ function workspace(s,root){
  const source=node("details");source.append(node("summary","About this example"),node("small","Illustrative Year 7 example · "+a.source));root.append(source);
 }
 // Keep only the last few tutor cards in this tab. Never cache free-form pupil chat.
-function rememberCard(s,turn){
+function rememberCard(s,turn,lines,diagram){
  const key=scope()+"/cards";
  try{
   if(s.welfarePause){sessionStorage.removeItem(key);return}
-  const cards=JSON.parse(sessionStorage.getItem(key)||"[]").filter(c=>c.revision<s.revision).slice(-9);
+  const cards=recoverCards(JSON.parse(sessionStorage.getItem(key)||"[]"),s.revision);
   if(!log.childElementCount){
    for(const card of cards){
     const old=node("div",null,"activity");
     for(const line of card.lines)old.append(node("p",line));
-    if(card.diagram)old.append(draw(card.diagram));
+    try{appendTeachingDiagram(old,card.diagram,draw)}catch{/* Keep the checked text. */}
     log.append(old);
    }
   }
-  cards.push({revision:s.revision,lines:Array.from(turn.children).filter(x=>x.tagName!=="svg").map(x=>x.innerText||x.textContent),diagram:s.diagram});
+  cards.push({revision:s.revision,lines,diagram,diagramSource:diagram?s.feedbackSource:null});
   sessionStorage.setItem(key,JSON.stringify(cards));
  }catch{/* Storage is optional for transcript recovery. */}
 }
@@ -363,7 +364,8 @@ function render(s){
   el("speak").onclick=()=>{
    if(!window.speechSynthesis)return status("Read-aloud unavailable on this device.");
    if(speechSynthesis.speaking){speechSynthesis.cancel();el("speak").textContent="Read aloud";return}
-   const voice=new SpeechSynthesisUtterance([s.cue,s.feedback,s.workspace?.kind==="pizza-sharing"?"Tap three quarters to share with a friend.":s.workspace?.caption,s.workspace?.kind==="pizza-sharing"?"":s.workspace?.prompt||s.question,...(s.options||[])].filter(Boolean).join(". "));
+   let description="";try{description=diagramDescription(checkedTeachingDiagram(s))}catch{}
+   const voice=new SpeechSynthesisUtterance([s.cue,s.feedback,description,s.workspace?.kind==="pizza-sharing"?"Tap three quarters to share with a friend.":s.workspace?.caption,s.workspace?.kind==="pizza-sharing"?"":s.workspace?.prompt||s.question,...(s.options||[])].filter(Boolean).join(". "));
    voice.lang="en-GB";voice.rate=s.plan.pace==="short"?.85:1;
    voice.onend=voice.onerror=()=>{el("speak").textContent="Read aloud"};
    el("speak").textContent="Stop audio";speechSynthesis.speak(voice);
@@ -389,7 +391,14 @@ function render(s){
  const text=s.feedback||"";
  if(s.plan?.pace==="short"||s.plan?.scaffold==="steps"){
   const list=node("ul");for(const line of text.split(/(?<=[.!?])\s+/))list.append(node("li",line));turn.append(list);
- }else turn.append(node("p",text));const d=draw(s.diagram);if(d)turn.append(node("strong","Teaching example"),d);if(s.feedbackSource==="fixture-checked")turn.append(node("small","Local fixture"));if(s.feedbackSource==="live-checked")turn.append(node("small","Verified live AI response"));rememberCard(s,turn);log.append(turn);}
+ }else turn.append(node("p",text));
+ if(s.feedbackSource==="fixture-checked")turn.append(node("small","Local fixture"));
+ if(s.feedbackSource==="live-checked")turn.append(node("small","Verified live AI response"));
+ const lines=Array.from(turn.children).map(x=>x.innerText||x.textContent);
+ let diagram=null;
+ try{diagram=checkedTeachingDiagram(s);appendTeachingDiagram(turn,diagram,draw)}
+ catch{diagram=null;const fallback="The diagram is unavailable. You can still use the explanation above.";turn.append(node("p",fallback));lines.push(fallback)}
+ rememberCard(s,turn,lines,diagram);log.append(turn);}
  if(s.complete){if(s.dueAt)el("conversation").append(node("p","Revisit on "+new Date(s.dueAt).toLocaleDateString("en-GB")));status("Lesson complete · independent evidence saved.");return;}
  if(s.welfarePause||s.stage==="awaiting-help"){status("Teaching paused for welfare review. No live school staff are connected.");return;}
  if(s.stage==="paused"){status("Lesson paused. No staff connected.");if(s.teacherPause)return;const b=node("button","Resume adult demonstration");b.onclick=()=>run(async()=>show(await request("future/resume",{sessionId:s.id,revision:s.revision,confirm:"ADULT DEMO RESUME"})));el("assessment").append(b);return;}
