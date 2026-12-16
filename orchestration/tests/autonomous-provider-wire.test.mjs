@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {makeModelProvider} from "../src/providers.mjs";
+import {validateActivity} from "../../prototype/public/investigation.mjs";
 
 const scope={generative:true,whiteboardVersion:1,autonomous:true,stage:"guided",
  sources:[{id:"approved-source",excerpt:"Synthetic benchmark excerpt"}]};
@@ -27,7 +28,7 @@ test("retained task wire output cannot suggest a replacement exercise",async()=>
  assert.equal(example.exercise,null);
  assert.equal(example.activity,null);
  assert.match(prompt,/leave the old question unanswered/);
- assert.match(prompt,/smallest valid scene or exercise/);
+ assert.match(prompt,/all keys and exact value types/);
 });
 test("independent wire output keeps visuals out and requires a fresh question",async()=>{
  const {prompt,example}=await readPrompt({stage:"independent"});
@@ -35,4 +36,27 @@ test("independent wire output keeps visuals out and requires a fresh question",a
  assert.equal(example.activity,null);
  assert.equal(example.exercise.kind,"choice");
  assert.match(prompt,/never a model-keyed numeric choice/);
+});
+test("explicit visual intent gets compact geometry while retained tasks stay locked",async()=>{
+ const {prompt,example}=await readPrompt({retainQuestion:true,pupilMessage:"Please show a different labelled diagram."});
+ assert.match(prompt,/The pupil asked for a visual/);
+ assert.equal(example.exercise,null);
+ assert.doesNotMatch((await readPrompt({pupilMessage:"Please explain without a diagram"})).prompt,/The pupil asked for a visual/);
+ assert.match((await readPrompt({pupilMessage:"Start a new investigation"})).prompt,/exactly one solution/);
+});
+test("academic prompt distinguishes a dialogue from an assessment without skipping review",async()=>{
+ let p;
+ const model=makeModelProvider(async(_model,args)=>{p=args.messages[0].content;return {response:"REJECT"};},"@cf/openai/gpt-oss-20b");
+ assert.equal(await model.verify(scope),"REJECT");
+ assert.match(p,/dialogue turn is legitimate with no exercise/);
+ assert.match(p,/unique answer/);
+ assert.match(p,/unsupported facts, inappropriate content or uncertain correctness/);
+ assert.match(p,/Return exactly PASS or REJECT/);
+});
+test("investigation wire example has a valid typed control and in-bounds geometry",async()=>{
+ const {example}=await readPrompt({pupilMessage:"Start a new investigation"});
+ const activity=validateActivity(example.activity);
+ assert.equal(example.diagram,null);
+ assert.equal(activity.bindings.length,1);
+ assert.deepEqual(example.exercise.rule,["eq",["var","n"],3]);
 });

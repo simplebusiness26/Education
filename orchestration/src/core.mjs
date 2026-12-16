@@ -223,12 +223,12 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
    if(s.generatedQuestion?.activity)context.investigation={controls:s.generatedQuestion.activity.controls,state:s.draft,submitted:s.submitted};
   }
   if(retained)context.retainedPrompt=retained.prompt; // Trusted, generated assessment text only; never include the answer in the teaching prompt.
-  let rejection="no-provider",academicRetry=false;
+  let rejection="no-provider",academicRetry=false,formatRetry=false;
   const routes=selectRoute({plan,objective:o,reason:reason==="help"&&s.wrong>=2?"persistent-misconception":reason,registry});
-  for(const role of routes){for(let attempt=0;attempt<2;attempt++){
+  for(const role of routes){for(let attempt=0;attempt<(autonomous?3:2);attempt++){
    try{
     rejection="provider-or-format";await ensureCredits(ctx,packageUnits(role));
-    const g=await invoke(role,"teach",attempt?{...context,...(academicRetry?{retryAcademic:true}:{retryFormat:true})}:context,ctx,trace);
+    const g=await invoke(role,"teach",attempt?{...context,...(academicRetry?{retryAcademic:true}:{}),...(!academicRetry||formatRetry?{retryFormat:true}:{})}:context,ctx,trace);
     rejection="invalid-lesson-shape";
     const candidate=autonomous?autonomousTurn(g.result,o,s,retained,checkedWhiteboard):generatedActivity(g.result,o,stage,s,whiteboardVersion);if(retained)candidate.question=retained;
     if(reason==="help"&&candidate.text.trim().toLowerCase()===s.generatedText?.trim().toLowerCase())throw fail("EXPLANATION_NOT_CHANGED");
@@ -237,7 +237,7 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
     if(verification.result!=="PASS"){
      // Retry one rejected retained-question explanation, never promote the rejected candidate.
      // Malformed verdicts and all other turns still fail closed.
-     if((retained||autonomous)&&attempt===0&&verification.result==="REJECT"&&!academicRetry){academicRetry=true;continue;}
+     if((retained||autonomous)&&(autonomous||attempt===0)&&verification.result==="REJECT"&&!academicRetry){academicRetry=true;continue;}
      break;
     }
     rejection="output-safety";
@@ -258,6 +258,7 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
      const codes=["INVALID_GENERATED_TURN","INVALID_GENERATED_EXERCISE","INVALID_FRACTION_EXERCISE","INVALID_GENERATED_DIAGRAM","MISSING_DIAGRAM","REPEATED_OR_EXHAUSTED_EXERCISE","EXPLANATION_NOT_CHANGED"];
      if(codes.includes(error.code))rejection=error.code.toLowerCase().replaceAll("_","-");else if(error instanceof SyntaxError||error.message==="EMPTY_MODEL_RESPONSE")rejection="invalid-model-output";
      if(!codes.includes(error.code)&&!(error instanceof SyntaxError)&&error.message!=="EMPTY_MODEL_RESPONSE")break;
+     if(autonomous){if(formatRetry)break;formatRetry=true;}
     }
   }}
   throw Object.assign(fail("GENERATIVE_TEACHING_UNAVAILABLE"),{rejection});
