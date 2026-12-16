@@ -2,6 +2,8 @@ const el=id=>document.getElementById(id);
 const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;};
 let profile=null,session=null,lesson=null,periods=[],enabled=false,busy=false;
 const status=text=>el("futureStatus").textContent=text;
+let available=[],completed=new Set();
+let readAfterRender=false;
 let controller,follow=true,lastTurn="",pendingBubble;
 const thread=el("thread"),log=el("conversation"),notice=el("progressNote");
 const scope=()=>[session,profile?.id,lesson?.id].join("/");
@@ -48,8 +50,8 @@ const request=async(path,body)=>{
 el("stopWait").onclick=()=>controller?.abort();
 function lock(value){
  busy=value;
- for(const id of ["assessment","helpForm","futureProfiles","options"])el(id).inert=value;
- for(const id of ["backToProfiles","openLesson","nextLesson","pauseLesson"])el(id).disabled=value;
+ for(const id of ["assessment","helpForm","futureProfiles","options","picker"])el(id).inert=value;
+ for(const id of ["backToProfiles","openLesson","nextLesson","pauseLesson","home","speak"])el(id).disabled=value;
  el("stopWait").hidden=!value;
  if(value)el("assessment").setAttribute("aria-busy","true");else el("assessment").removeAttribute("aria-busy");
 }
@@ -76,7 +78,15 @@ const run=async fn=>{
    const retry=node("button","Reload saved lesson");retry.onclick=()=>run(()=>choose(profile));notice.append(retry);
   }
   if(el("futureLesson").hidden)status(notice.textContent);
- }finally{lock(false)}
+  else if(!lesson&&!el("startCard").hidden&&!el("picker").open){
+   el("openLesson").textContent="Try again";
+
+  }
+ }finally{
+  lock(false);
+  if(readAfterRender&&!el("speak").hidden)el("speak").click();
+  readAfterRender=false;
+ }
 };
 function fractionBoard(parent,d,shape,save){
  const count=node("p",d.count+" quarters selected · "+d.count+"/4");
@@ -182,9 +192,11 @@ function workspace(s,root){
  let words=s.plan.format==="text"&&!a.alternate;
  const toggle=node("button","","secondary");
  root.append(title);
+ if(a.kind!=="pizza-sharing"){
  if(s.plan.pace==="short"||s.plan.scaffold==="steps"){
   const list=node("ul");for(const line of a.caption.split(/(?<=[.!?])\s+/))list.append(node("li",line));root.append(list);
  }else root.append(node("p",a.caption));
+ }
  const pizza=a.kind==="pizza-sharing";
  if(pizza){
   words=false;
@@ -192,7 +204,7 @@ function workspace(s,root){
   if(d.revision!==s.visualRevision){if(s.visualRevision||!d.changed)d.shape=s.plan.shape;d.revision=s.visualRevision}
  }
  root.append(node("strong",pizza?"Tap three quarters to share with a friend.":a.prompt),preview,controls);
- if(!a.check&&a.kind!=="recall")root.append(toggle);
+ if(!pizza&&!a.check&&a.kind!=="recall")root.append(toggle);
  function update(){
   save();preview.replaceChildren();toggle.textContent=words?"Show diagram":"Show words";
   if(a.kind==="pizza-sharing"){
@@ -236,9 +248,12 @@ function workspace(s,root){
   for(const kind of ["circle","bar","number-line"]){
    const b=node("button",({circle:"Pizza",bar:"Chocolate","number-line":"Number line"})[kind],"secondary");b.dataset.shape=kind;b.onclick=()=>{words=false;d.changed=true;d.shape=kind;update()};controls.append(b);
   }
-  controls.append(node("br"));
+  controls.className="representations";
+  const more=node("details",null,"numberChoice");
+  more.append(node("summary","Use numbers or words"),toggle,node("br"));
+  root.append(more);
   for(let i=0;i<=4;i++){
-   const b=node("button",i+"/4");b.onclick=()=>{d.count=i;d.parts=Array.from({length:i},(_,j)=>j);update()};controls.append(b);
+   const b=node("button",i+"/4");b.onclick=()=>{d.count=i;d.parts=Array.from({length:i},(_,j)=>j);update()};more.append(b);
   }
  }else if(a.kind==="simulation"){
   d.values??={};
@@ -286,8 +301,9 @@ function workspace(s,root){
   show(next);
  });
  controls.onkeydown=e=>{if(e.key==="Enter"&&e.target.tagName==="INPUT"){e.preventDefault();send.click()}};
- root.append(node("br"),send);
- if(a.hint){const b=node("button","Hint","secondary");b.onclick=()=>hint.hidden=false;root.append(b,hint)}
+ const row=node("div",null,"sendRow");send.className="primary";row.append(send);
+ if(pizza)controls.after(row);else root.append(row);
+ if(a.hint){const b=node("button","Hint","secondary");b.onclick=()=>{hint.hidden=!hint.hidden;b.textContent=hint.hidden?"Hint":"Hide hint"};if(!hint.hidden)b.textContent="Hide hint";row.append(b);row.after(hint)}
  const source=node("details");source.append(node("summary","About this example"),node("small","Illustrative Year 7 example · "+a.source));root.append(source);
 }
 // Keep only the last few tutor cards in this tab. Never cache free-form pupil chat.
@@ -331,24 +347,36 @@ async function ask(message){
 }
 function render(s){
  lesson=s;el("assessment").replaceChildren();el("helpForm").hidden=true;el("nextLesson").hidden=true;el("pauseLesson").hidden=true;
- el("options").hidden=true;
- if(!s){document.querySelector("[for=schedule]").hidden=false;el("openLesson").hidden=el("schedule").hidden=false;status("Choose a lesson.");return;}
+ el("options").hidden=true;el("options").open=false;el("speak").textContent="Read aloud";el("speak").hidden=true;
+ el("picker").hidden=!!s&&!s.complete&&!s.human;el("picker").open=false;
+ el("startCard").hidden=!!s;thread.hidden=!s;
+ if(!s){suggest();return;}
  el("futureTitle").textContent=profile.name+" · "+(s.title||s.lesson.title);
- status(s.human?"Human led":s.stage==="independent"?"Independent check":s.workspace?"Guided demonstration":"Practice");
+ status(s.human?"With a teacher":s.stage==="independent"?"On your own":s.opening?"Meet your tutor":s.workspace?.check?"Quick recap":"Let’s practise");
  if(s.plan){
   const prefs=el("settings");prefs.replaceChildren();
   for(const [name,value] of Object.entries(s.settings)){
    if(value)prefs.append(node("p",name+" · "+[value.methods?.join(" + ")||value.format,value.pace,value.scaffold].filter(Boolean).join(" · ")));
   }
-  el("options").hidden=false;
+  el("options").hidden=false;el("speak").hidden=false;el("requests").hidden=!!s.complete||!!s.pendingContinuation;
   el("settings").append(node("p","Now · "+[(s.plan.methods||[s.plan.format]).join(" + "),s.plan.pace+" pace",s.plan.scaffold+" support",s.suggestion].filter(Boolean).join(" · ")));
   el("speak").onclick=()=>{
    if(!window.speechSynthesis)return status("Read-aloud unavailable on this device.");
-   speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance([s.cue,s.feedback,s.workspace?.caption,s.workspace?.prompt||s.question,...s.options].filter(Boolean).join(". ")));
+   if(speechSynthesis.speaking){speechSynthesis.cancel();el("speak").textContent="Read aloud";return}
+   const voice=new SpeechSynthesisUtterance([s.cue,s.feedback,s.workspace?.kind==="pizza-sharing"?"Tap three quarters to share with a friend.":s.workspace?.caption,s.workspace?.kind==="pizza-sharing"?"":s.workspace?.prompt||s.question,...(s.options||[])].filter(Boolean).join(". "));
+   voice.lang="en-GB";voice.rate=s.plan.pace==="short"?.85:1;
+   voice.onend=voice.onerror=()=>{el("speak").textContent="Read aloud"};
+   el("speak").textContent="Stop audio";speechSynthesis.speak(voice);
   };
  }
- document.querySelector("[for=schedule]").hidden=!s.complete&&!s.human;el("openLesson").hidden=!s.complete&&!s.human;el("schedule").hidden=!s.complete&&!s.human;
- if(s.human){el("conversation").append(node("p","This is a supervised, human-led activity. It is not marked complete by AI."));el("nextLesson").hidden=false;return;}
+ if(s.complete||s.human){
+  const current=s.lessonId||s.lesson?.id;
+  if(s.complete)completed.add(current);
+  const next=nextPeriod(current);
+  el("nextLesson").textContent=next?"Next lesson · "+next.subject:"End of timetable";
+  el("nextLesson").hidden=!next;
+ }
+ if(s.human){el("conversation").append(node("p","This is a supervised, human-led activity. It is not marked complete by AI."));return;}
  if(s.welfarePause){log.replaceChildren();el("message").value=""}
  const identity=scope()+"/"+s.revision;
  if(lastTurn!==identity||!log.childElementCount){
@@ -356,14 +384,13 @@ function render(s){
  const turn=node("div",null,"activity");turn.append(node("strong","Tutor"));
  if(s.cue)turn.append(node("p",s.cue,"cue"));
  if(s.opening&&s.outcome?.kind!=="service"&&s.outcome?.kind!=="policy"){
-  turn.append(node("h3","Hello "+profile.name+"! Today we’ll explore "+s.title+"."));
-  turn.append(node("p",s.workspace?.kind==="pizza-sharing"?"Equal parts help us share fairly.":s.fact));
+  turn.append(node("h3","Let’s get started, "+profile.name+"."));
  }
  const text=s.feedback||"";
- if(s.plan?.pace==="short"){
+ if(s.plan?.pace==="short"||s.plan?.scaffold==="steps"){
   const list=node("ul");for(const line of text.split(/(?<=[.!?])\s+/))list.append(node("li",line));turn.append(list);
  }else turn.append(node("p",text));const d=draw(s.diagram);if(d)turn.append(node("strong","Teaching example"),d);if(s.feedbackSource==="fixture-checked")turn.append(node("small","Local fixture"));if(s.feedbackSource==="live-checked")turn.append(node("small","Verified live AI response"));rememberCard(s,turn);log.append(turn);}
- if(s.complete){if(s.dueAt)el("conversation").append(node("p","Revisit on "+new Date(s.dueAt).toLocaleDateString("en-GB")));el("nextLesson").hidden=false;status("Lesson complete · independent evidence saved.");return;}
+ if(s.complete){if(s.dueAt)el("conversation").append(node("p","Revisit on "+new Date(s.dueAt).toLocaleDateString("en-GB")));status("Lesson complete · independent evidence saved.");return;}
  if(s.welfarePause||s.stage==="awaiting-help"){status("Teaching paused for welfare review. No live school staff are connected.");return;}
  if(s.stage==="paused"){status("Lesson paused. No staff connected.");if(s.teacherPause)return;const b=node("button","Resume adult demonstration");b.onclick=()=>run(async()=>show(await request("future/resume",{sessionId:s.id,revision:s.revision,confirm:"ADULT DEMO RESUME"})));el("assessment").append(b);return;}
  el("helpForm").hidden=false;el("pauseLesson").hidden=false;
@@ -377,10 +404,11 @@ function render(s){
   b.onclick=()=>run(()=>advance(s));el("assessment").append(b);return;
  }
  if(s.opening){
-  if(s.plan?.methods?.includes("spoken")||s.plan?.format==="spoken")el("speak").click();
+  readAfterRender=s.plan?.methods?.includes("spoken")||s.plan?.format==="spoken";
   const b=node("button","I’m ready");
   b.onclick=()=>run(()=>ask("I’m ready"));
-  el("assessment").append(node("p",s.workspace?.kind==="pizza-sharing"?"What makes four pieces quarters? Tell me what you remember, or start when ready.":"What do you already know about "+s.title+"? Tell me below or start when ready."),b);
+  b.className="primary";
+  el("assessment").append(node("p",s.feedback?.includes("?")?"Reply below or try the activity.":"What do you remember? Reply below or try the activity."),b);
   return;
  }
  if(s.workspace)workspace(s,el("assessment"));
@@ -400,22 +428,74 @@ function render(s){
  input.required=true;input.maxLength=40;input.setAttribute("aria-label","Your answer");const b=node("button","Send my answer");form.append(input,b);form.onsubmit=e=>{e.preventDefault();submit(input.value)};a.append(form);}}
  if(s.question){el("assessment").firstChild.tabIndex=-1;}
  el("helpForm").hidden=false;el("pauseLesson").hidden=false;
- if(s.plan?.methods?.includes("spoken")||s.plan?.format==="spoken")el("speak").click();
+ readAfterRender=s.plan?.methods?.includes("spoken")||s.plan?.format==="spoken";
 }
-async function open(){const s=await request("future/start",{lessonId:el("schedule").value});el("conversation").replaceChildren();status("Future · live AI test");show(s);}
-async function choose(p){if(!enabled){status("Future teaching is not activated. Classic remains available.");return;}profile=p;const state=await request("future/state");el("futureTitle").textContent=p.name+" · Future tutor";el("intro").hidden=true;el("futureProfiles").hidden=true;el("futureLesson").hidden=false;follow=true;el("jump").hidden=true;el("conversation").replaceChildren();if(state.lesson){el("schedule").value=state.lesson.lessonId;show(state.lesson);
+function nextPeriod(id){
+ const index=periods.findIndex(l=>l.id===id);
+ return periods.slice(index+1).find(l=>!completed.has(l.id));
+}
+function suggest(){
+ const first=nextPeriod(null);
+ status("");
+ const selected=first||periods[0];
+ el("schedule").value=selected.id;
+ el("when").textContent=first?"UP NEXT · "+selected.subject:"TIMETABLE FINISHED";
+ el("topic").textContent=first?first.title:"You’ve reached the end.";
+ el("subjectLine").textContent=first?periodLabel(first):"Open the timetable to revisit a lesson.";
+ el("openLesson").hidden=!first;el("openLesson").textContent="Open lesson";
+}
+function periodLabel(l){
+ const match=/^d(\d+)-p(\d+)$/.exec(l.id);
+ return match?"Day "+match[1]+" · Lesson "+match[2]:"Optional practice";
+}
+async function open(id){
+ const s=await request("future/start",{lessonId:id});
+ log.replaceChildren();follow=true;el("jump").hidden=true;
+ el("message").value="";el("schedule").value=id;
+ show(s);
+ el("futureTitle").focus();
+}
+async function choose(p){if(!enabled){status("Future teaching is not activated. Classic remains available.");return;}profile=p;const state=await request("future/state");
+ completed=new Set(state.progress.lessons.filter(l=>l.complete).map(l=>l.id));
+ el("futureTitle").textContent="Hi, "+p.name+"!";el("intro").hidden=true;el("futureProfiles").hidden=true;el("futureLesson").hidden=false;follow=true;el("jump").hidden=true;el("conversation").replaceChildren();if(state.lesson){el("schedule").value=state.lesson.lessonId;show(state.lesson);
  const pos=sessionStorage.getItem(scope()+"/scroll");
  if(pos&&pos!=="end")thread.scrollTop=Number(pos);
- }else show(null);}
+ }else show(null);el("futureTitle").focus();}
 async function init(){try{
  session=localStorage.getItem("astra-future-session-v1");if(!/^[a-f0-9]{32}$/.test(session||"")){session=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,"0")).join("");localStorage.setItem("astra-future-session-v1",session);}
- const [data,config,catalog]=await Promise.all([request("tutor/profiles"),request("future/status"),request("curriculum")]);enabled=config.enabled===true;status(enabled?"Future teaching available. Choose a pupil.":"Future teaching is not currently available. You can still try Classic.");
- periods=catalog.timetable.flatMap(d=>d.lessons);for(const l of [...periods,...config.practice]){const opt=node("option",(l.id.startsWith("d")?l.id:"Optional practice")+" · "+l.subject+" · "+l.title);opt.value=l.id;el("schedule").append(opt);}
- for(const p of data.profiles){const c=node("div",null,"profile-card"),b=node("button","Choose "+p.name);b.onclick=()=>run(()=>choose(p));c.append(node("h2",p.name),node("p",p.description),b);el("futureProfiles").append(c);}
- }catch(e){status("Unable to load Future: "+e.message)}}
- el("backToProfiles").onclick=()=>{window.speechSynthesis?.cancel();el("intro").hidden=false;el("message").value="";el("assessment").replaceChildren();el("settings").replaceChildren();el("speak").onclick=null;status("Choose a pupil.");el("schedule").selectedIndex=0;profile=null;lesson=null;follow=true;notice.textContent="";el("futureLesson").hidden=true;el("futureProfiles").hidden=false;el("conversation").replaceChildren();};
- el("openLesson").onclick=()=>run(open);
- el("nextLesson").onclick=()=>run(async()=>{const i=periods.findIndex(x=>x.id===(lesson.lessonId||lesson.lesson?.id));if(i<0){status("Choose a timetable lesson to continue.");el("schedule").focus();return;}if(i+1>=periods.length){status("End of demonstration timetable.");return;}el("schedule").value=periods[i+1].id;await open();});
- el("helpForm").onsubmit=e=>{e.preventDefault();run(()=>ask(el("message").value))};
- el("pauseLesson").onclick=()=>run(async()=>show(await request("future/human-help",{sessionId:lesson.id,revision:lesson.revision})));
- init();
+ const [data,config,catalog]=await Promise.all([request("tutor/profiles"),request("future/status"),request("curriculum")]);enabled=config.enabled===true;status(enabled?"":"AI lessons are unavailable. You can still use Classic.");
+ periods=catalog.timetable.flatMap(d=>d.lessons);
+ available=[...periods,...config.practice];
+ for(const l of available){
+  el("schedule").add(new Option(periodLabel(l)+" · "+l.subject+" · "+l.title,l.id));
+ }
+ for(const p of data.profiles){
+  const c=node("div",null,"profile-card"),b=node("button","Choose "+p.name),name=node("h2",p.name);
+  const portrait=node("span",p.name[0],"avatar");portrait.setAttribute("aria-hidden","true");name.prepend(portrait);
+  const info=node("details");info.append(node("summary","About "+p.name),node("p",p.description));
+  b.onclick=()=>run(()=>choose(p));b.disabled=!enabled;
+  c.append(name,b,info);el("futureProfiles").append(c);
+ }
+ }catch{status("Couldn’t load your pupils. Refresh to try again, or use Classic.")}
+}
+function pick(){
+ el("welcome").hidden=true;el("intro").hidden=false;el("futureProfiles").hidden=false;
+ el("intro").querySelector("h1").focus();
+}
+el("pupilPath").onclick=pick;
+el("home").onclick=()=>{el("intro").hidden=true;el("welcome").hidden=false;el("pupilPath").focus()};
+el("backToProfiles").onclick=()=>{
+ window.speechSynthesis?.cancel();el("message").value="";el("assessment").replaceChildren();
+ el("settings").replaceChildren();el("speak").onclick=null;status("");profile=null;lesson=null;
+ follow=true;notice.textContent="";el("futureLesson").hidden=true;log.replaceChildren();pick();
+};
+el("openLesson").onclick=()=>run(()=>open(nextPeriod(null).id));
+el("useLesson").onclick=()=>run(()=>open(el("schedule").value));
+el("nextLesson").onclick=()=>run(()=>open(nextPeriod(lesson.lessonId||lesson.lesson?.id).id));
+for(const [label,message] of [["Pictures","Show me pictures just for now"],["Short steps","Shorter steps just for now"],["A different example","Can you give me another example?"],["Take a break","I need a break"]]){
+ const button=node("button",label,"secondary");
+ button.onclick=()=>run(()=>ask(message));el("requests").append(button);
+}
+el("helpForm").onsubmit=e=>{e.preventDefault();run(()=>ask(el("message").value))};
+el("pauseLesson").onclick=()=>run(async()=>show(await request("future/human-help",{sessionId:lesson.id,revision:lesson.revision})));
+init();

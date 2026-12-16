@@ -4,16 +4,15 @@
 <meta name="robots" content="noindex,nofollow"><title>Astra Learn | Teacher portal</title>
 <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/future.css">
 <script type="module" src="/teacher.js"></script></head>
-<body><header><strong>Astra Learn</strong><span class="tag">YEAR 7 · ADULT DEMO</span></header>
-<main><nav><a href="/future.html">Return to Future</a><a href="/">Classic</a></nav>
-<section class="panel"><h1>Teacher portal</h1>
-<p>Four fictional pupils. Only this browser’s Future records appear here. No staff are connected. Welfare referrals stay outside this queue.</p>
-<p id="status" role="status"></p>
-<div class="controls"><label>Class<select id="pupil"><option value="">All Year 7</option></select></label>
+<body><header><a class="brand" href="/future.html"><span class="sunrise" aria-hidden="true"></span>Astra Learn</a><a href="/future.html">← Home</a></header>
+<main id="teacherApp">
+<section class="panel"><span class="eyebrow">YEAR 7 · TEACHER PORTAL</span><h1>How’s the class doing?</h1><p id="overview" class="record"></p><nav><a href="#roster">My pupils</a><a href="#support">Needs support</a><a href="#service">Service</a></nav>
+<small>Fictional pupils · This browser only · No live staff</small>
+<div class="teacherTools"><p id="status" role="status"></p><button id="refresh">Refresh</button></div><details><summary>Filter pupils and alerts</summary><div class="controls"><label>Pupil<select id="pupil"><option value="">All Year 7</option></select></label>
 <label>Subject<select id="subject"><option value="">All subjects</option></select></label>
 <label>Urgency<select id="urgency"><option value="">All open</option><option value="priority">Priority</option><option value="routine">Routine</option><option value="closed">Closed</option></select></label>
-<button id="refresh">Refresh</button></div></section>
+</div></details></section>
 <section><h2>Class overview</h2><div class="roster" id="roster"></div></section>
-<section class="panel"><h2>Intervention queue</h2><div id="queue"></div></section><section class="panel"><h2>Teaching service status</h2><div id="operations"></div></section>
-<section class="panel" id="detail" hidden></section>
+<section class="panel" id="detail" hidden></section><section id="support" class="panel"><h2>Who needs support?</h2><p>Welfare referrals stay separate from this list.</p><div id="queue"></div></section><section id="service" class="panel"><h2>Teaching service</h2><div id="operations"></div></section>
+
 </main></body></html>

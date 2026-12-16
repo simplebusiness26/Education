@@ -1,1 +1,59 @@
-<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Astra Learn | Future</title><link rel="stylesheet" href="/style.css"><script type="module" src="/future.js"></script><link rel="stylesheet" href="/future.css"></head><body><header><div><strong>Astra Learn</strong><span class="sub">Individual education • Year 7</span></div><span class="tag">FUTURE · ADULT TEST</span></header><main><section class="panel"><nav aria-label="Teaching mode"><a href="/">Classic</a> <span aria-current="page">Future</span> <a href="/teacher.html">Teacher portal</a></nav><div id="intro"><h1>Choose a pupil</h1><p>Experimental generative tutor. Classic records are separate. Choose any synthetic pupil to explore the demonstration. No sign-in required.</p></div><p id="futureStatus" role="status">Checking availability…</p><div id="futureProfiles"></div><section id="futureLesson" hidden><h2 id="futureTitle"></h2><button id="backToProfiles" class="secondary">Choose another pupil</button><label for="schedule">Timetable lesson</label><select id="schedule"></select><button id="openLesson">Open lesson</button><details id="options" hidden><summary>How I learn</summary><p id="settings"></p><p>Try “Always use pictures in maths”, “Slower just for now”, or “Reset this topic”.</p><button id="speak">Read aloud</button></details><div id="thread" tabindex="0" aria-label="Lesson conversation"><div id="conversation" role="log" aria-live="polite"></div><div id="assessment"></div></div><button hidden id="jump">New reply ↓</button><div id="progressNote" role="status"></div><button id="stopWait" hidden>Stop waiting</button><form id="helpForm" hidden><label for="message">Talk to your tutor</label><input id="message" maxlength="300" required autocomplete="off"><button>Send</button></form><button id="nextLesson" hidden>Next lesson</button><button id="pauseLesson" hidden>Human help</button></section></section></main><footer>Investor demonstration using fictional pupils only. Please do not enter personal information.</footer></body></html>
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Astra Learn | Future</title>
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/future.css">
+<script type="module" src="/future.js"></script>
+</head>
+<body>
+<header><a class="brand" href="/future.html"><span class="sunrise" aria-hidden="true"></span>Astra Learn</a><a href="/">Classic</a></header>
+<main id="pupilApp">
+<section id="welcome">
+ <div class="hills"><span class="eyebrow">FUTURE &nbsp; / &nbsp; YEAR 7</span>
+ <h1>How would you like to explore?</h1>
+ <div class="scene" aria-hidden="true"><i></i><i></i><i></i></div></div>
+ <div class="paths">
+  <button id="pupilPath"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M4 10q10-3 20 4 10-7 20-4v27q-11-3-20 4-9-7-20-4Z" fill="white"/><path d="M24 14v27M10 18l8 2m-8 5 8 2m12-7 8-2m-8 9 8-2"/></svg><strong>Pupil</strong><span>Try a lesson with the AI tutor</span></button>
+  <a href="/teacher.html"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="5" y="6" width="38" height="30" rx="5" fill="white"/><path d="M13 28v-5m10 5V17m10 11V12M24 36v6m-9 0h18"/></svg><strong>Teacher</strong><span>See progress and offer support</span></a>
+ </div>
+</section>
+<section id="intro" hidden>
+ <button id="home" class="secondary">← Back</button>
+ <h1 tabindex="-1">Choose a pupil</h1>
+ <p>Each pupil has their own saved work.</p>
+ <div id="futureProfiles"></div>
+</section>
+<p id="futureStatus" role="status"></p>
+<section id="futureLesson" hidden>
+ <div class="bar"><button id="backToProfiles" class="secondary">← Pupils</button><h2 id="futureTitle" tabindex="-1"></h2>
+ <button id="speak" class="secondary" hidden>Read aloud</button></div>
+ <div id="startCard" class="panel" hidden>
+  <span class="eyebrow" id="when"></span>
+  <h1 id="topic"></h1><p id="subjectLine"></p>
+  <button id="openLesson">Open lesson</button>
+ </div>
+ <details id="picker" hidden><summary>Change lesson</summary>
+  <label for="schedule">Timetable lesson</label><select id="schedule"></select>
+  <button id="useLesson">Open selected lesson</button>
+ </details>
+ <details id="options" hidden><summary>How I learn</summary>
+  <p>Tap a request or ask in your own words.</p>
+  <div id="requests"></div>
+  <details><summary>My settings</summary><div id="settings"></div>
+  <p>Try “Always use pictures in maths” or “Reset this topic”.</p></details>
+ </details>
+ <div id="thread" tabindex="0" aria-label="Lesson conversation">
+  <div id="conversation" role="log" aria-live="polite"></div><div id="assessment"></div>
+ </div>
+ <button hidden id="jump">New reply ↓</button>
+ <div id="progressNote" role="status"></div><button id="stopWait" hidden>Stop waiting</button>
+ <form id="helpForm" hidden><label for="message">Talk to your tutor</label>
+  <input id="message" placeholder="Ask a question…" maxlength="300" required autocomplete="off"><button>Send</button></form>
+ <button id="nextLesson" hidden>Next lesson</button>
+ <button id="pauseLesson" class="secondary" hidden>Human help</button>
+</section>
+</main>
+<footer>Adult demo · Fictional pupils only · No live staff<br>Keep personal details private.</footer>
+</body></html>

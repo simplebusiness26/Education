@@ -248,3 +248,13 @@ test("malformed model choice is replaced only by a reviewed same-objective item 
  assert.equal(v.status,200);assert.equal(v.feedbackSource,"live-checked");
  assert.equal(v.workspace.topic,"percentages");assert.equal(reviewed,true);
 });
+test("a wrong share gives one relevant cue across representations",async()=>{
+ const {api}=fixture();
+ let v=await api("start",{lessonId:"d1-p1"});
+ v=await api("help",action(v,{message:"I’m ready"}));
+ v=await api("workspace",work(v,{count:2}));
+ assert.equal(v.cue,"Two quarters make half. How many more quarters do you need?");
+ assert.doesNotMatch(v.workspace.caption+" "+v.workspace.hint,/circle|cut through/i);
+ assert.equal(v.workspace.alternate,true);
+ assert.equal((await api("state")).lesson.cue,v.cue);
+});

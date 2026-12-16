@@ -65,7 +65,7 @@ export function activity(b){
  const spec=a.check||!activityFor(t.id)?{kind:"recall",id:t.id+"-recall-"+a.round,prompt:checks[t.id](a.round)[0]}:activityFor(t.id);
  const plan=preferences(b,t);
  const examples={
-  "mathematics-1":"Two quarters cover half the circle. Keep the whole fixed and change the shaded part.",
+  "mathematics-1":"Two quarters make half. Each part is the same size.",
   "history-2":"Start at the earliest year. Move it left, then compare the next pair.",
   "science-1":"Focus on a label. The highlighted part shows where it sits in an animal cell.",
   "science-2":"Compare the gaps between neighbours. Close particles can still slide past each other.",
@@ -74,6 +74,7 @@ export function activity(b){
  };
  const example=examples[t.id]||spec.hint||t.fact;
  const caption=a.check?"Try without a hint.":a.wrong%2||plan.format==="worked"||plan.scaffold==="steps"?example:t.fact;
+ if(spec.kind==="pizza-sharing")spec.hint="The bottom number counts all the equal parts. The top number counts the parts you share.";
  return {...spec,topic:t.id,source:t.source,caption,check:a.check,alternate:a.wrong%2===1};
 }
 export function markWorkspace(b,body,now){
@@ -103,7 +104,15 @@ export function markWorkspace(b,body,now){
  if(!correct){
   a.wrong++;a.check=false;
   if(s.kind==="recall")a.round++;
-  m.cue+=" "+(a.wrong%2?s.hint||t.fact:t.fact);
+  if(s.kind==="pizza-sharing"){
+   m.cue=[
+    "Each piece is one quarter. Tap the pieces you want to share.",
+    "You picked one quarter. How many quarters do you want to share?",
+    "Two quarters make half. How many more quarters do you need?",
+    "",
+    "You shared the whole thing. How many quarters should you keep?"
+   ][body.count];
+  }else if(a.wrong%2===0&&!m.cue.includes(t.fact))m.cue+=" "+t.fact;
   return a.wrong>=2?(a.bridge?"prerequisite":"misconception"):null;
  }
  if(!independent&&checks[a.id]&&(a.bridge||m.assignments.includes(a.id)||a.wrong)){
