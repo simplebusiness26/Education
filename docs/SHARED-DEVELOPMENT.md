@@ -407,3 +407,6 @@ Requested review from simplebusiness26 and posted [release instructions](https:/
 
 ### 2026-12-16 — Clarification on #17 activation check
 The observed liveAIEnabled=false applies to Classic. Future uses a separate flag in prototype/src/worker.js and reported futureEnabled=true. No Classic activation requested. Keep both existing settings and the daily £0 check intact for release.
+
+### 2026-12-16 — Dot independent PR #17 release review in progress
+- Craig authorised release of Jamie’s new interface after independent verification. Review exact `43825e6a5adb437964cd3ed3dbdb04e14bb7c33c` on live-approved base `5907746a39fbf7226834f6a05bb7d5d68dfe376e`; inspect change scope and rerun native tests and mobile fixture journeys. No app edits planned. Keep Classic, saved pupil state, safety controls, free-plan checks and Future inference unchanged. No production change until release gates pass.
