@@ -103,7 +103,7 @@ export class DemoOrchestration{
    // Preserve cap in older demo if rolled back. Do not modify its learning record.
    const old=await storage.get("state")||{version:1,revision:0,sessions:{},skills:{},events:[],ai:{date:"",count:0}};
    old.ai={date:q.day,count:q.used};await storage.put("state",old);return {ok:true};
-  }},registry,providers,clock:this.clock,digest:this.digest,maxCalls:limit,allowLive:live,generative:this.generative,inputPolicy:this.generative?message=>{const intent=classify(message);return intent==="welfare"||intent==="integrity"?intent:null;}:policy,...support,assessment:markAssessment,retention:updateRetention,admission:createAdmission({teachingSlots:1,safetySlots:1}),timeoutMs:this.generative?25000:7000});
+  }},registry,providers,clock:this.clock,digest:this.digest,maxCalls:limit,allowLive:live,generative:this.generative,whiteboardVersion:this.generative&&this.env.ENABLE_FUTURE_WHITEBOARD==="true"?1:0,inputPolicy:this.generative?message=>{const intent=classify(message);return intent==="welfare"||intent==="integrity"?intent:null;}:policy,...support,assessment:markAssessment,retention:updateRetention,admission:createAdmission({teachingSlots:1,safetySlots:1}),timeoutMs:this.generative?25000:7000});
   return engine.execute(role==="teacher"?"demo-staff":"demo-pupil",{requestId:this.requestId(),action,expectedRevision:bundle.core.revision,...fields});
  }
  async view(bundle,result){
