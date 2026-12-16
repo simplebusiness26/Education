@@ -80,6 +80,8 @@ test("compact transport cannot bypass bounds or smuggle markup and extras",async
 test("investigation request separates an observable task from its private answer",async()=>{
  const {prompt}=await readPrompt({pupilMessage:"Start a new investigation"});
  assert.match(prompt,/server derives the private answer; do not output it/);
+ assert.doesNotMatch(prompt,/Guided investigation: diagram null, activity/);
+ assert.match(prompt,/diagram and exercise siblings are explicitly null/);
  assert.match(prompt,/uniquely reachable coordinate, not the initial one/);
  assert.match(prompt,/invented measurements only if explicitly illustrative/);
 });

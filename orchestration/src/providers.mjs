@@ -25,22 +25,22 @@ export function expandModelScene(v){
 // The model chooses the activity, labels, units, visual reference and motion.
  // Derive the private solution by solving the bounded alignment, not by trusting a model-written key.
 function expandRangeActivity(a){
- const bad=()=>{throw new SyntaxError("INVALID_COMPACT_ACTIVITY");};
- if(!a||Object.getPrototypeOf(a)!==Object.prototype||Object.keys(a).sort().join(",")!=="control,format,goal,instructions,move,scene,title"||a.scene?.format!=="c1")bad();
+ const bad=reason=>{throw new SyntaxError("INVALID_COMPACT_ACTIVITY_"+reason);};
+ if(!a||Object.getPrototypeOf(a)!==Object.prototype||Object.keys(a).sort().join(",")!=="control,format,goal,instructions,move,scene,title"||a.scene?.format!=="c1")bad("SCHEMA");
  const {control,move,goal}=a;
- if(!Array.isArray(control)||control.length!==5||!Array.isArray(move)||move.length!==3)bad();
+ if(!Array.isArray(control)||control.length!==5||!Array.isArray(move)||move.length!==3)bad("TUPLES");
  const [label,min,max,step,initial]=control,[moving,axis,delta]=move;
  if(![min,max,step,initial,delta,moving,goal].every(x=>Number.isSafeInteger(x)&&Math.abs(x)<=10000)||
     !["x","y"].includes(axis)||moving===goal||delta===0||min>=max||step<=0||initial<min||initial>max||
-    (initial-min)%step||(max-min)%step||(max-min)/step>100)bad();
+    (initial-min)%step||(max-min)%step||(max-min)/step>100)bad("RANGE");
  const scene=expandModelScene(a.scene),elements=scene.layers[0].elements;
  const first=elements[moving-1],second=elements[goal-1];
- if(!first||!second||!["rect","circle"].includes(first.type)||!["rect","circle"].includes(second.type))bad();
+ if(!first||!second||!["rect","circle"].includes(first.type)||!["rect","circle"].includes(second.type))bad("MARK_REFS");
  const field=(e)=>e.type==="circle"?"c"+axis:axis;
  const base=first[field(first)],reference=second[field(second)];
- if(!Number.isSafeInteger(base)||!Number.isSafeInteger(reference))bad();
+ if(!Number.isSafeInteger(base)||!Number.isSafeInteger(reference))bad("COORDINATES");
  const target=initial+(reference-base)/delta;
- if(!Number.isSafeInteger(target)||target===initial||target<min||target>max||(target-min)%step)bad();
+ if(!Number.isSafeInteger(target)||target===initial||target<min||target>max||(target-min)%step)bad("UNREACHABLE");
  const expr=["+",base,["*",delta,["-",["var","n"],initial]]];
  return {
   activity:{version:1,title:a.title,instructions:a.instructions,controls:[{id:"n",label,kind:"range",initial,min,max,step}],scene,bindings:[{element:first.id,field:field(first),expr}]},
@@ -49,9 +49,17 @@ function expandRangeActivity(a){
 }
 function expandModelTurn(v){
  if(!v||typeof v!=="object"||Array.isArray(v))return v;
- if(v.activity?.format==="r1"){if(v.exercise!==null||v.diagram!==null)throw new SyntaxError("INVALID_COMPACT_ACTIVITY");return {...v,...expandRangeActivity(v.activity)};}
+ if(v.activity?.format==="r1"){if(v.exercise!==null||v.diagram!==null)throw new SyntaxError("INVALID_COMPACT_ACTIVITY_NON_NULL_SIBLING");return {...v,...expandRangeActivity(v.activity)};}
  return {...v,...(Object.hasOwn(v,"diagram")?{diagram:expandModelScene(v.diagram)}:{}),
   ...(v.activity?.scene?.format==="c1"?{activity:{...v.activity,scene:expandModelScene(v.activity.scene)}}:{})};
+}
+function investigationRequested(c){
+ return c.stage==="guided"&&!c.retainQuestion&&typeof c.pupilMessage==="string"&&/^start a new investigation[.!]?$/i.test(c.pupilMessage.trim());
+}
+function teachingContract(c){
+ // Don't give the model a contradictory canonical-activity example when this
+ // turn expects the compact proposal. Most teaching turns can still choose either representation.
+ return investigationRequested(c)?tutorContract.replace(/Guided investigation:[\s\S]+$/,"For this guided investigation use only the compact wire form supplied below. The diagram and exercise siblings are explicitly null."):tutorContract;
 }
 function autonomousWire(c){
  const id=c.sources?.[0]?.id||"supplied-source";
@@ -61,14 +69,14 @@ function autonomousWire(c){
  const result={text,sourceIds:[id],diagram,exercise,activity:null};
  const message=typeof c.pupilMessage==="string"?c.pupilMessage:"";
  const visual=c.stage==="guided"&&/\b(diagram|labelled graph|sketch|timeline|visual)\b/i.test(message)&&!/\b(?:no|without|avoid) (?:a |the |another )?(?:diagram|graph|sketch|timeline|visual)\b/i.test(message);
- const investigation=c.stage==="guided"&&!c.retainQuestion&&/^start a new investigation[.!]?$/i.test(message.trim());
+ const investigation=investigationRequested(c);
  if(investigation){
   result.diagram=null;
   result.activity={format:"r1",title:"Replace with investigation title",instructions:"Explain the subject task and how to use the control.",control:["quantity units",0,4,1,0],scene:{...diagram,description:"Describe the moving and fixed marks and their meaning.",marks:[["rect",24,30,30,30],["rect",84,90,30,30],["text",120,38,"moving quantity"],["text",120,100,"reference quantity"]]},move:[1,"x",20],goal:2};
   result.exercise=null;
  }
  const intent=investigation?
-  " They asked for an investigation. Return activity format r1 as shown above, diagram null and exercise null. control is [short label,min,max,step,initial]. move is [1-based index of a rectangle or circle in scene.marks,x or y,pixels per input unit]. goal is a different 1-based rectangle/circle index. Ask them to align the leading coordinate or centre on that axis with the fixed reference. Put the fixed reference at a uniquely reachable coordinate, not the initial one. Keep all positions visible. Describe how that relationship illustrates the assigned lesson, label the quantities and reference, and explain how to investigate without stating the answer. The server derives the private answer; do not output it. Use invented measurements only if explicitly illustrative.":
+  " They asked for an investigation. Return activity format r1 as shown above, diagram null and exercise null. control is [short label,min,max,step,initial]. move is [1-based index of a rectangle or circle in scene.marks,x or y,pixels per input unit]. goal is a different 1-based rectangle/circle index. Ask them to align the leading coordinate or centre on that axis with the fixed reference. Put the fixed reference at a uniquely reachable coordinate, not the initial one. Choose the target coordinate by starting at the initial coordinate and adding delta times a legal number of steps from the initial input. Ensure all visible positions stay in bounds for both minimum and maximum. Describe how that relationship illustrates the assigned lesson, label the quantities and reference, and explain how to investigate without stating the answer. The server derives the private answer; do not output it. Use invented measurements only if explicitly illustrative.":
   visual?" The pupil asked for a visual. Use a clear, compact labelled diagram (2 to 6 elements) grounded in this turn's explanation. Keep all geometry and labels in bounds. If retaining a question, keep its exercise and activity null. Never expose its answer.":"";
 
  return " WIRE FORMAT: output exactly one valid JSON object, including every top-level key and null values. Example of shape only: "+JSON.stringify(result)+
@@ -125,7 +133,7 @@ export function makeModelProvider(run,model,{onTeachDispatch}={}){
  if(typeof run!=="function"||typeof model!=="string"||!model)throw Error("INVALID_PROVIDER");
  const call=(prompt,payload)=>{
  const generating=prompt===generativeTeacher||prompt===whiteboardTeacher;
- const system=payload.autonomous&&prompt===whiteboardTeacher?tutorContract+compactSceneRules+autonomousWire(payload):
+ const system=payload.autonomous&&prompt===whiteboardTeacher?teachingContract(payload)+compactSceneRules+autonomousWire(payload):
   payload.autonomous&&prompt===generativeAcademic?autonomousReview():
   prompt===whiteboardTeacher?prompt+whiteboardContract(payload):prompt===generativeTeacher?prompt+lessonContract(payload):prompt===generativeAcademic&&payload.whiteboardVersion===1?prompt+" For a v1 scene reconstruct the meaning of shapes, arrows, coordinates, text, layers and description; check relationships, labels, concept and sources. Reject inconsistent geometry, uncertain facts and any answer leakage.":prompt;
  const options={messages:[{role:"system",content:system},{role:"user",content:JSON.stringify(payload)}],max_tokens:prompt===whiteboardTeacher?3072:prompt===generativeTeacher?1024:512,temperature:0.1,stream:false,...(generating&&!/^@cf\/openai\/gpt-oss-/.test(model)?{response_format:{type:"json_object"}}:{})};
