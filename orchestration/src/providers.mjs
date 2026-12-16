@@ -136,7 +136,10 @@ export function makeModelProvider(run,model,{onTeachDispatch}={}){
  const system=payload.autonomous&&prompt===whiteboardTeacher?teachingContract(payload)+compactSceneRules+autonomousWire(payload):
   payload.autonomous&&prompt===generativeAcademic?autonomousReview():
   prompt===whiteboardTeacher?prompt+whiteboardContract(payload):prompt===generativeTeacher?prompt+lessonContract(payload):prompt===generativeAcademic&&payload.whiteboardVersion===1?prompt+" For a v1 scene reconstruct the meaning of shapes, arrows, coordinates, text, layers and description; check relationships, labels, concept and sources. Reject inconsistent geometry, uncertain facts and any answer leakage.":prompt;
- const options={messages:[{role:"system",content:system},{role:"user",content:JSON.stringify(payload)}],max_tokens:prompt===whiteboardTeacher?3072:prompt===generativeTeacher?1024:512,temperature:0.1,stream:false,...(generating&&!/^@cf\/openai\/gpt-oss-/.test(model)?{response_format:{type:"json_object"}}:{})};
+ // Request native JSON for guided autonomous outputs. The existing parser,
+ // structure check, academic reviewer and safety filter still decide admission.
+ const nativeJson=generating&&(payload.autonomous&&payload.stage==="guided"||!/^@cf\/openai\/gpt-oss-/.test(model));
+ const options={messages:[{role:"system",content:system},{role:"user",content:JSON.stringify(payload)}],max_tokens:prompt===whiteboardTeacher?3072:prompt===generativeTeacher?1024:512,temperature:0.1,stream:false,...(nativeJson?{response_format:{type:"json_object"}}:{})};
  if(generating&&onTeachDispatch)onTeachDispatch(payload.presentation?.teachingGuidance?.skills);
  return run(model,options);
  };

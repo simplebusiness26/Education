@@ -85,3 +85,10 @@ test("investigation request separates an observable task from its private answer
  assert.match(prompt,/uniquely reachable coordinate, not the initial one/);
  assert.match(prompt,/invented measurements only if explicitly illustrative/);
 });
+
+test("only the guided GPT-OSS autonomous generation requests JSON object mode",async()=>{
+ let sent;
+ const p=makeModelProvider(async(_m,args)=>{sent=args;return {response:{text:"Synthetic",sourceIds:["approved-source"],diagram:null,exercise:null,activity:null}};},"@cf/openai/gpt-oss-20b");
+ await p.teach(scope);assert.deepEqual(sent.response_format,{type:"json_object"});
+ await p.teach({...scope,stage:"independent"});assert.equal(sent.response_format,undefined);
+});
