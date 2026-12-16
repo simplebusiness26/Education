@@ -8,9 +8,9 @@ test("Markdown source and compiled catalogue match",()=>{
 });
 test("trusted subject, school, teacher and explicit support needs select only applicable guidance",()=>{
  const ids=(subject,needs,schoolId="demo-school")=>teachingSkills({schoolId,subject,profile:{needs}}).map(s=>s.id);
- assert.deepEqual(ids("Maths","Dyslexia"),["general","needs-dyslexia","schools-demo-school-school","schools-demo-school-teachers-maths-demo","subjects-mathematics"]);
- assert.deepEqual(ids("History","ADHD"),["general","needs-adhd","schools-demo-school-school","subjects-history"]);
- assert.deepEqual(ids("Science","No identified additional support needs"),["general","schools-demo-school-school","subjects-science"]);
+ assert.deepEqual(ids("Maths","Dyslexia"),["general","needs-dyslexia","schools-demo-school-departments-mathematics","schools-demo-school-school","schools-demo-school-teachers-maths-demo","subjects-mathematics"]);
+ assert.deepEqual(ids("History","ADHD"),["general","needs-adhd","schools-demo-school-departments-history","schools-demo-school-school","schools-demo-school-teachers-history-demo","subjects-history"]);
+ assert.deepEqual(ids("Science","No identified additional support needs"),["general","schools-demo-school-departments-science","schools-demo-school-school","schools-demo-school-teachers-science-demo","subjects-science"]);
  assert.deepEqual(ids("Maths","Dyslexia","another-school"),[]);
  assert.deepEqual(ids("__proto__","../../needs/dyslexia"),["general","schools-demo-school-school"]);
 });

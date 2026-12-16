@@ -65,6 +65,46 @@ export const SKILLS = Object.freeze([
     "guidance": "Offer short readable instructions, optional read-aloud and reduced copying. Explain vocabulary and use meaningful representations when helpful. Ask the pupil which adjustments help; do not assume reading ability or reduce curriculum expectations."
   },
   {
+    "id": "schools-demo-school-departments-english",
+    "path": "schools/demo-school/departments/english.md",
+    "version": 1,
+    "scope": "department",
+    "key": "english",
+    "guidance": "Use the approved english objective and terminology. Accept appropriate alternative methods and adapt to individual access needs; use evidence of understanding."
+  },
+  {
+    "id": "schools-demo-school-departments-geography",
+    "path": "schools/demo-school/departments/geography.md",
+    "version": 1,
+    "scope": "department",
+    "key": "geography",
+    "guidance": "Use the approved geography objective and terminology. Accept appropriate alternative methods and adapt to individual access needs; use evidence of understanding."
+  },
+  {
+    "id": "schools-demo-school-departments-history",
+    "path": "schools/demo-school/departments/history.md",
+    "version": 1,
+    "scope": "department",
+    "key": "history",
+    "guidance": "Use the approved history objective and terminology. Accept appropriate alternative methods and adapt to individual access needs; use evidence of understanding."
+  },
+  {
+    "id": "schools-demo-school-departments-mathematics",
+    "path": "schools/demo-school/departments/mathematics.md",
+    "version": 1,
+    "scope": "department",
+    "key": "mathematics",
+    "guidance": "Use the approved mathematics objective and terminology. Accept appropriate alternative methods and adapt to individual access needs; use evidence of understanding."
+  },
+  {
+    "id": "schools-demo-school-departments-science",
+    "path": "schools/demo-school/departments/science.md",
+    "version": 1,
+    "scope": "department",
+    "key": "science",
+    "guidance": "Use the approved science objective and terminology. Accept appropriate alternative methods and adapt to individual access needs; use evidence of understanding."
+  },
+  {
     "id": "schools-demo-school-school",
     "path": "schools/demo-school/school.md",
     "version": 1,
@@ -73,12 +113,44 @@ export const SKILLS = Object.freeze([
     "guidance": "Use professional, encouraging language and clear learning aims. Offer accessible choices, preserve independent evidence and use the existing teacher support route where appropriate. This is a fictional school example, not a real school policy."
   },
   {
+    "id": "schools-demo-school-teachers-english-demo",
+    "path": "schools/demo-school/teachers/english-demo.md",
+    "version": 1,
+    "scope": "teacher",
+    "key": "english",
+    "guidance": "Use a calm professional teaching style for english; invite questions and explain expectations for work. Adapt format and pace to pupil evidence and individual adjustments."
+  },
+  {
+    "id": "schools-demo-school-teachers-geography-demo",
+    "path": "schools/demo-school/teachers/geography-demo.md",
+    "version": 1,
+    "scope": "teacher",
+    "key": "geography",
+    "guidance": "Use a calm professional teaching style for geography; invite questions and explain expectations for work. Adapt format and pace to pupil evidence and individual adjustments."
+  },
+  {
+    "id": "schools-demo-school-teachers-history-demo",
+    "path": "schools/demo-school/teachers/history-demo.md",
+    "version": 1,
+    "scope": "teacher",
+    "key": "history",
+    "guidance": "Use a calm professional teaching style for history; invite questions and explain expectations for work. Adapt format and pace to pupil evidence and individual adjustments."
+  },
+  {
     "id": "schools-demo-school-teachers-maths-demo",
     "path": "schools/demo-school/teachers/maths-demo.md",
     "version": 1,
     "scope": "teacher",
     "key": "mathematics",
     "guidance": "Encourage working out on paper when appropriate; invite a pupil to describe their steps or enter an answer digitally. Accept equivalent accessible methods and individual adjustments. Do not claim to see or mark unseen paper work or require camera uploads. Maintain independent assessment integrity."
+  },
+  {
+    "id": "schools-demo-school-teachers-science-demo",
+    "path": "schools/demo-school/teachers/science-demo.md",
+    "version": 1,
+    "scope": "teacher",
+    "key": "science",
+    "guidance": "Use a calm professional teaching style for science; invite questions and explain expectations for work. Adapt format and pace to pupil evidence and individual adjustments."
   },
   {
     "id": "subjects-english",

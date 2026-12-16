@@ -13,12 +13,12 @@ async function list(dir=""){
 const records=[];
 for(const path of (await list()).sort()){
  const text=await readFile(new URL(path,root),"utf8");
- const m=text.match(/^# [^\n]+\n\nVersion: (\d+)\nScope: (general|subject|school|teacher|need|behaviour)\nKey: ([a-z-]+)\nStatus: [^\n]+\nSource: [^\n]+\n\n## Guidance\n\n([^\n]+)\n$/);
+ const m=text.match(/^# [^\n]+\n\nVersion: (\d+)\nScope: (general|subject|school|teacher|need|behaviour|department)\nKey: ([a-z-]+)\nStatus: [^\n]+\nSource: [^\n]+\n\n## Guidance\n\n([^\n]+)\n$/);
  if(!m||m[1]!=="1"||m[4].length>600||/[<>{}]/.test(m[4]))throw Error("Invalid skill: "+path);
  const id=path.slice(0,-3).replaceAll("/","-");
  if(!/^[a-z][a-z-]*$/.test(id)||records.some(x=>x.id===id))throw Error("Invalid skill id: "+path);
  // Only approved path/scope associations; teacher demo is explicitly assigned server-side.
- const valid=m[2]==="general"?path==="general.md"&&m[3]==="general":m[2]==="behaviour"?path==="behaviours/"+m[3]+".md":m[2]==="need"?path==="needs/"+m[3]+".md":m[2]==="subject"?path==="subjects/"+m[3]+".md":m[2]==="school"?path==="schools/demo-school/school.md"&&m[3]==="demo-school":path==="schools/demo-school/teachers/maths-demo.md"&&m[3]==="mathematics";
+ const valid=m[2]==="general"?path==="general.md"&&m[3]==="general":m[2]==="behaviour"?path==="behaviours/"+m[3]+".md":m[2]==="need"?path==="needs/"+m[3]+".md":m[2]==="subject"?path==="subjects/"+m[3]+".md":m[2]==="school"?path==="schools/demo-school/school.md"&&m[3]==="demo-school":m[2]==="department"?path==="schools/demo-school/departments/"+m[3]+".md":path==="schools/demo-school/teachers/"+(m[3]==="mathematics"?"maths":m[3])+"-demo.md";
  if(!valid)throw Error("Invalid scope: "+path);
  records.push({id,path,version:1,scope:m[2],key:m[3],guidance:m[4]});
 }
