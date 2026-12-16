@@ -160,3 +160,9 @@ body:not(.teaching) header{background:white}
  #teacherApp nav{gap:.3rem}
  #teacherApp .teacherTools{flex-wrap:wrap}
 }
+
+/* Checked generated scenes keep a readable description and their natural aspect ratio. */
+.generated-whiteboard{margin:1rem 0 0;padding:.65rem;border:1px solid var(--line);border-radius:13px;background:white;min-width:0}
+.generated-whiteboard svg{display:block;width:100%;height:auto;max-height:none}
+.generated-whiteboard figcaption{margin-top:.5rem;color:var(--ink);overflow-wrap:anywhere}
+.generated-whiteboard figcaption p{margin:.3rem 0 0}
