@@ -102,3 +102,9 @@ test("indexed activity preserves the authored plot and clips only unreachable ta
  assert.deepEqual(converted.exercise.target,{n:2});
  assert.equal(converted.activity.controls[0].max,10);
 });
+
+test("a history timeline uses grounded or explicitly hypothetical dates without giving a retained answer",async()=>{
+ const {prompt,example}=await readPrompt({subject:"History",pupilMessage:"Can you show a different example as a simple labelled timeline?",retainQuestion:true});
+ assert.match(prompt,/clearly hypothetical practice example/);assert.match(prompt,/in increasing order/);
+ assert.match(prompt,/Use different dates from any retained task/);assert.equal(example.exercise,null);
+});
