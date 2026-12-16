@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {makeModelProvider} from "../src/providers.mjs";
+import {makeModelProvider,expandModelScene} from "../src/providers.mjs";
+import {checkedWhiteboard} from "../src/core.mjs";
 import {validateActivity} from "../../prototype/public/investigation.mjs";
 
 const scope={generative:true,whiteboardVersion:1,autonomous:true,stage:"guided",
@@ -19,7 +20,7 @@ test("guided wire example uses the real source ID and legal scene keys",async()=
  const {example}=await readPrompt({});
  assert.deepEqual(Object.keys(example),["text","sourceIds","diagram","exercise","activity"]);
  assert.deepEqual(example.sourceIds,["approved-source"]);
- assert.equal(example.diagram.version,1);
+ assert.equal(checkedWhiteboard(expandModelScene(example.diagram)).version,1);
  assert.equal(example.exercise,null);
  assert.equal(example.activity,null);
 });
@@ -55,8 +56,18 @@ test("academic prompt distinguishes a dialogue from an assessment without skippi
 });
 test("investigation wire example has a valid typed control and in-bounds geometry",async()=>{
  const {example}=await readPrompt({pupilMessage:"Start a new investigation"});
- const activity=validateActivity(example.activity);
+ const activity=validateActivity({...example.activity,scene:expandModelScene(example.activity.scene)});
  assert.equal(example.diagram,null);
  assert.equal(activity.bindings.length,1);
  assert.deepEqual(example.exercise.rule,["eq",["var","n"],3]);
+});
+
+test("compact transport cannot bypass bounds or smuggle markup and extras",async()=>{
+ const {example:{diagram}}=await readPrompt({});
+ assert.throws(()=>expandModelScene({...diagram,script:"attacker"}));
+ assert.throws(()=>expandModelScene({...diagram,marks:[["rect",20,30,80,48,"bad"]]}));
+ assert.throws(()=>checkedWhiteboard(expandModelScene({...diagram,marks:[["rect",359,179,80,48]]})));
+ assert.throws(()=>checkedWhiteboard(expandModelScene({...diagram,marks:[["text",24,25,"<img>"]]})));
+ const model=makeModelProvider(async()=>({response:{text:"Fixture",sourceIds:["approved-source"],diagram,exercise:null,activity:null}}),"@cf/openai/gpt-oss-20b");
+ assert.deepEqual((await model.teach(scope)).diagram,expandModelScene(diagram));
 });
