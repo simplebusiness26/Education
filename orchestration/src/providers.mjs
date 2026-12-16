@@ -60,9 +60,18 @@ function expandIndexedActivity(a){
  if(!first||!second||!["rect","circle"].includes(first.type)||!["rect","circle"].includes(second.type))bad("MARK_REFS");
  const prop=e=>e.type==="circle"?"c"+axis:axis;
  const from=first[prop(first)],to=second[prop(second)];
- if(![from,to].every(Number.isSafeInteger)||from===to)bad("COORDINATES");
+ const extent=first.type==="circle"?first.r:axis==="x"?first.width:first.height;
+ const padding=first.type==="circle"?extent:0;
+ const bound=axis==="x"?scene.width:scene.height;
+ if(![from,to,extent,bound].every(Number.isSafeInteger)||extent<1||from===to||
+    [from,to].some(x=>x<padding||x>bound-extent))bad("COORDINATES");
+ // Do not expose states beyond the authored visible scale. Keep the affine
+ // relationship and goal intact; truncate only the out-of-frame tail.
+ let legalCount=count;
+ while(legalCount>at&&(from+(to-from)*legalCount/at<padding||from+(to-from)*legalCount/at>bound-extent))legalCount--;
+ if(legalCount<=at)bad("NO_TAIL");
  const expr=["+",from,["/",["*",to-from,["-",["var","n"],min]],at*step]];
- const activity={version:1,title:a.title,instructions:a.instructions,controls:[{id:"n",label,kind:"range",initial:min,min,max:min+step*count,step}],scene,bindings:[{element:first.id,field:prop(first),expr}]};
+ const activity={version:1,title:a.title,instructions:a.instructions,controls:[{id:"n",label,kind:"range",initial:min,min,max:min+step*legalCount,step}],scene,bindings:[{element:first.id,field:prop(first),expr}]};
  return {activity,exercise:{kind:"activity",target:{n:min+at*step},rule:["eq",expr,to]}};
 }
 function expandModelTurn(v){
@@ -94,7 +103,7 @@ function autonomousWire(c){
   result.exercise=null;
  }
  const intent=investigation?
-  " They asked for an investigation. Return the exact r2 shape above. Set diagram and exercise to null. control=[short label, minimum, positive step size, number of steps (3–20)]. move=[1-based index of rectangle/circle mark, x or y]. goal=[a different 1-based rectangle/circle mark index, target step index from 1 to number of steps minus one]. The input starts at the minimum. The server derives the motion to align the two marks at your chosen interior step. Keep the scene in bounds throughout, including beyond the goal. Label the quantities and reference, explain how to investigate and do not say which input or step achieves the goal. The server derives the private answer; do not output it in pupil-facing fields. Choose a uniquely reachable coordinate different from the initial mark. Invented measurements must be explicitly illustrative.":
+  " They asked for an investigation. Return the exact r2 shape above. Set diagram and exercise to null. control=[short label, minimum, positive step size, number of steps (3–20)]. move=[1-based index of rectangle/circle mark, x or y]. goal=[a different 1-based rectangle/circle mark index, target step index from 1 to number of steps minus one]. The input starts at the minimum. The server derives the motion to align the two marks at your chosen interior step. Leave ample space beyond the goal in the direction of motion. The server may shorten the out-of-frame tail; do not refer to the maximum input in your explanation. Label the quantities and reference, explain how to investigate and do not say which input or step achieves the goal. The server derives the private answer; do not output it in pupil-facing fields. Choose a uniquely reachable coordinate different from the initial mark. Invented measurements must be explicitly illustrative.":
   visual?" The pupil asked for a visual. Use a clear, compact labelled diagram (2 to 6 elements) grounded in this turn's explanation. Keep all geometry and labels in bounds. If retaining a question, keep its exercise and activity null. Never expose its answer.":"";
 
  return " WIRE FORMAT: output exactly one valid JSON object, including every top-level key and null values. Example of shape only: "+JSON.stringify(result)+

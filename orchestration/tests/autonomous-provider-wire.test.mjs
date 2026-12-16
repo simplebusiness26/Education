@@ -92,3 +92,13 @@ test("only the guided GPT-OSS autonomous generation requests JSON object mode",a
  await p.teach(scope);assert.deepEqual(sent.response_format,{type:"json_object"});
  await p.teach({...scope,stage:"independent"});assert.equal(sent.response_format,undefined);
 });
+
+test("indexed activity preserves the authored plot and clips only unreachable tail",async()=>{
+ const {example}=await readPrompt({pupilMessage:"Start a new investigation"});
+ const mod=structuredClone(example);mod.activity.control=["quantity",0,1,20];mod.activity.goal=[2,2];
+ const model=makeModelProvider(async()=>({response:mod}),"@cf/openai/gpt-oss-20b");
+ const converted=await model.teach(scope);
+ validateActivity(converted.activity);
+ assert.deepEqual(converted.exercise.target,{n:2});
+ assert.equal(converted.activity.controls[0].max,10);
+});
