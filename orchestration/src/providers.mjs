@@ -47,9 +47,27 @@ function expandRangeActivity(a){
   exercise:{kind:"activity",target:{n:target},rule:["eq",expr,reference]}
  };
 }
+// v2 authors numbers in discrete steps; the compiler performs the motion
+// arithmetic without inventing the educational content or accepting a mark.
+function expandIndexedActivity(a){
+ const bad=why=>{throw new SyntaxError("INVALID_COMPACT_ACTIVITY_"+why);};
+ if(Object.keys(a).sort().join(",")!=="control,format,goal,instructions,move,scene,title"||a.scene?.format!=="c1"||
+    !Array.isArray(a.control)||a.control.length!==4||!Array.isArray(a.move)||a.move.length!==2||!Array.isArray(a.goal)||a.goal.length!==2)bad("INDEX_SCHEMA");
+ const [label,min,step,count]=a.control,[moving,axis]=a.move,[goal,at]=a.goal;
+ if(![min,step,count,moving,goal,at].every(n=>Number.isSafeInteger(n)&&Math.abs(n)<=10000)||
+    step<1||count<3||count>20||at<1||at>=count||moving===goal||!["x","y"].includes(axis))bad("INDEX_RANGE");
+ const scene=expandModelScene(a.scene),marks=scene.layers[0].elements,first=marks[moving-1],second=marks[goal-1];
+ if(!first||!second||!["rect","circle"].includes(first.type)||!["rect","circle"].includes(second.type))bad("MARK_REFS");
+ const prop=e=>e.type==="circle"?"c"+axis:axis;
+ const from=first[prop(first)],to=second[prop(second)];
+ if(![from,to].every(Number.isSafeInteger)||from===to)bad("COORDINATES");
+ const expr=["+",from,["/",["*",to-from,["-",["var","n"],min]],at*step]];
+ const activity={version:1,title:a.title,instructions:a.instructions,controls:[{id:"n",label,kind:"range",initial:min,min,max:min+step*count,step}],scene,bindings:[{element:first.id,field:prop(first),expr}]};
+ return {activity,exercise:{kind:"activity",target:{n:min+at*step},rule:["eq",expr,to]}};
+}
 function expandModelTurn(v){
  if(!v||typeof v!=="object"||Array.isArray(v))return v;
- if(v.activity?.format==="r1"){if(v.exercise!==null||v.diagram!==null)throw new SyntaxError("INVALID_COMPACT_ACTIVITY_NON_NULL_SIBLING");return {...v,...expandRangeActivity(v.activity)};}
+ if(["r1","r2"].includes(v.activity?.format)){if(v.exercise!==null||v.diagram!==null)throw new SyntaxError("INVALID_COMPACT_ACTIVITY_NON_NULL_SIBLING");return {...v,...(v.activity.format==="r2"?expandIndexedActivity(v.activity):expandRangeActivity(v.activity))};}
  return {...v,...(Object.hasOwn(v,"diagram")?{diagram:expandModelScene(v.diagram)}:{}),
   ...(v.activity?.scene?.format==="c1"?{activity:{...v.activity,scene:expandModelScene(v.activity.scene)}}:{})};
 }
@@ -72,11 +90,11 @@ function autonomousWire(c){
  const investigation=investigationRequested(c);
  if(investigation){
   result.diagram=null;
-  result.activity={format:"r1",title:"Replace with investigation title",instructions:"Explain the subject task and how to use the control.",control:["quantity units",0,4,1,0],scene:{...diagram,description:"Describe the moving and fixed marks and their meaning.",marks:[["rect",24,30,30,30],["rect",84,90,30,30],["text",120,38,"moving quantity"],["text",120,100,"reference quantity"]]},move:[1,"x",20],goal:2};
+  result.activity={format:"r2",title:"Replace with investigation title",instructions:"Explain the subject task and how to use the control.",control:["quantity units",0,1,4],scene:{...diagram,description:"Describe the moving and fixed marks and their meaning.",marks:[["rect",24,30,30,30],["rect",84,90,30,30],["text",120,38,"moving quantity"],["text",120,100,"reference quantity"]]},move:[1,"x"],goal:[2,3]};
   result.exercise=null;
  }
  const intent=investigation?
-  " They asked for an investigation. Return activity format r1 as shown above, diagram null and exercise null. control is [short label,min,max,step,initial]. move is [1-based index of a rectangle or circle in scene.marks,x or y,pixels per input unit]. goal is a different 1-based rectangle/circle index. Ask them to align the leading coordinate or centre on that axis with the fixed reference. Put the fixed reference at a uniquely reachable coordinate, not the initial one. Choose the target coordinate by starting at the initial coordinate and adding delta times a legal number of steps from the initial input. Ensure all visible positions stay in bounds for both minimum and maximum. Describe how that relationship illustrates the assigned lesson, label the quantities and reference, and explain how to investigate without stating the answer. The server derives the private answer; do not output it. Use invented measurements only if explicitly illustrative.":
+  " They asked for an investigation. Return the exact r2 shape above. Set diagram and exercise to null. control=[short label, minimum, positive step size, number of steps (3–20)]. move=[1-based index of rectangle/circle mark, x or y]. goal=[a different 1-based rectangle/circle mark index, target step index from 1 to number of steps minus one]. The input starts at the minimum. The server derives the motion to align the two marks at your chosen interior step. Keep the scene in bounds throughout, including beyond the goal. Label the quantities and reference, explain how to investigate and do not say which input or step achieves the goal. The server derives the private answer; do not output it in pupil-facing fields. Choose a uniquely reachable coordinate different from the initial mark. Invented measurements must be explicitly illustrative.":
   visual?" The pupil asked for a visual. Use a clear, compact labelled diagram (2 to 6 elements) grounded in this turn's explanation. Keep all geometry and labels in bounds. If retaining a question, keep its exercise and activity null. Never expose its answer.":"";
 
  return " WIRE FORMAT: output exactly one valid JSON object, including every top-level key and null values. Example of shape only: "+JSON.stringify(result)+
@@ -133,7 +151,7 @@ export function makeModelProvider(run,model,{onTeachDispatch}={}){
  if(typeof run!=="function"||typeof model!=="string"||!model)throw Error("INVALID_PROVIDER");
  const call=(prompt,payload)=>{
  const generating=prompt===generativeTeacher||prompt===whiteboardTeacher;
- const system=payload.autonomous&&prompt===whiteboardTeacher?teachingContract(payload)+compactSceneRules+autonomousWire(payload):
+ const system=payload.autonomous&&prompt===whiteboardTeacher?teachingContract(payload)+(investigationRequested(payload)?compactSceneRules.split(" For an activity,")[0]:compactSceneRules)+autonomousWire(payload):
   payload.autonomous&&prompt===generativeAcademic?autonomousReview():
   prompt===whiteboardTeacher?prompt+whiteboardContract(payload):prompt===generativeTeacher?prompt+lessonContract(payload):prompt===generativeAcademic&&payload.whiteboardVersion===1?prompt+" For a v1 scene reconstruct the meaning of shapes, arrows, coordinates, text, layers and description; check relationships, labels, concept and sources. Reject inconsistent geometry, uncertain facts and any answer leakage.":prompt;
  // Request native JSON for guided autonomous outputs. The existing parser,

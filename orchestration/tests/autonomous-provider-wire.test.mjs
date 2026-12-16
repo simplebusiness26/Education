@@ -61,7 +61,7 @@ test("investigation wire example has a valid typed control and in-bounds geometr
  assert.equal(converted.diagram,null);
  assert.equal(activity.bindings.length,1);
  assert.deepEqual(converted.exercise.target,{n:3});
- for(const mod of [{goal:1},{goal:3},{move:[1,"x",19]},{control:["quantity",0,2,1,0]}]){
+ for(const mod of [{goal:[1,2]},{goal:[3,2]},{move:[1,"x",19]},{control:["quantity",0,2,1,0]},{goal:[2,4]}]){
   const bad=makeModelProvider(async()=>({response:{...example,activity:{...example.activity,...mod}}}),"@cf/openai/gpt-oss-20b");
   await assert.rejects(bad.teach(scope),SyntaxError);
  }
@@ -82,8 +82,8 @@ test("investigation request separates an observable task from its private answer
  assert.match(prompt,/server derives the private answer; do not output it/);
  assert.doesNotMatch(prompt,/Guided investigation: diagram null, activity/);
  assert.match(prompt,/diagram and exercise siblings are explicitly null/);
- assert.match(prompt,/uniquely reachable coordinate, not the initial one/);
- assert.match(prompt,/invented measurements only if explicitly illustrative/);
+ assert.match(prompt,/uniquely reachable coordinate different from the initial mark/);
+ assert.match(prompt,/Invented measurements must be explicitly illustrative/);
 });
 
 test("only the guided GPT-OSS autonomous generation requests JSON object mode",async()=>{
