@@ -2,6 +2,10 @@
 **Status: founder authorised; ready to implement.** 15 December 2026.
 
 ## Active next phase — 16 December 2026 (founder approved)
+
+**LATEST — single-pass full-stack mandate:** Jamie owns the complete A/B implementation, including backend and engine. Follow the [single-pass delivery mandate in BUILD-PLAN.md](BUILD-PLAN.md#founder-approved-single-pass-delivery-mandate--16-december-2026-latest-takes-precedence-over-earlier-ownership-and-sequencing). Earlier ownership limits and intermediate A approvals are superseded. Start from integrated PR #20 and hand one completed candidate directly to Dot for independent verification and guarded release. No repeated founder approval. Existing £0, safety, evidence and release constraints remain.
+
+
 **Continue with [BUILD-PLAN.md](BUILD-PLAN.md).** This is the current build instruction for both development teams, superseding earlier Future Mode prescriptions for fixed teaching sequences and subject-specific diagrams/activities. Retain all approved UI work, safety/evidence controls and collaboration requirements. Read the canonical shared log for the verified baseline and coordinate versioned interfaces with founder engineering. Start Jamie's assigned universal renderer, generative activities and conversational experience work; do not independently deploy.
 
 
