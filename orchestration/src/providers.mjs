@@ -22,8 +22,34 @@ export function expandModelScene(v){
  });
  return {version:1,id:"scene",width:v.width,height:v.height,title:v.title,description:v.description,layers:[{id:"main",elements}]};
 }
+// The model chooses the activity, labels, units, visual reference and motion.
+ // Derive the private solution by solving the bounded alignment, not by trusting a model-written key.
+function expandRangeActivity(a){
+ const bad=()=>{throw new SyntaxError("INVALID_COMPACT_ACTIVITY");};
+ if(!a||Object.getPrototypeOf(a)!==Object.prototype||Object.keys(a).sort().join(",")!=="control,format,goal,instructions,move,scene,title"||a.scene?.format!=="c1")bad();
+ const {control,move,goal}=a;
+ if(!Array.isArray(control)||control.length!==5||!Array.isArray(move)||move.length!==3)bad();
+ const [label,min,max,step,initial]=control,[moving,axis,delta]=move;
+ if(![min,max,step,initial,delta,moving,goal].every(x=>Number.isSafeInteger(x)&&Math.abs(x)<=10000)||
+    !["x","y"].includes(axis)||moving===goal||delta===0||min>=max||step<=0||initial<min||initial>max||
+    (initial-min)%step||(max-min)%step||(max-min)/step>100)bad();
+ const scene=expandModelScene(a.scene),elements=scene.layers[0].elements;
+ const first=elements[moving-1],second=elements[goal-1];
+ if(!first||!second||!["rect","circle"].includes(first.type)||!["rect","circle"].includes(second.type))bad();
+ const field=(e)=>e.type==="circle"?"c"+axis:axis;
+ const base=first[field(first)],reference=second[field(second)];
+ if(!Number.isSafeInteger(base)||!Number.isSafeInteger(reference))bad();
+ const target=initial+(reference-base)/delta;
+ if(!Number.isSafeInteger(target)||target===initial||target<min||target>max||(target-min)%step)bad();
+ const expr=["+",base,["*",delta,["-",["var","n"],initial]]];
+ return {
+  activity:{version:1,title:a.title,instructions:a.instructions,controls:[{id:"n",label,kind:"range",initial,min,max,step}],scene,bindings:[{element:first.id,field:field(first),expr}]},
+  exercise:{kind:"activity",target:{n:target},rule:["eq",expr,reference]}
+ };
+}
 function expandModelTurn(v){
  if(!v||typeof v!=="object"||Array.isArray(v))return v;
+ if(v.activity?.format==="r1"){if(v.exercise!==null||v.diagram!==null)throw new SyntaxError("INVALID_COMPACT_ACTIVITY");return {...v,...expandRangeActivity(v.activity)};}
  return {...v,...(Object.hasOwn(v,"diagram")?{diagram:expandModelScene(v.diagram)}:{}),
   ...(v.activity?.scene?.format==="c1"?{activity:{...v.activity,scene:expandModelScene(v.activity.scene)}}:{})};
 }
@@ -38,11 +64,11 @@ function autonomousWire(c){
  const investigation=c.stage==="guided"&&!c.retainQuestion&&/^start a new investigation[.!]?$/i.test(message.trim());
  if(investigation){
   result.diagram=null;
-  result.activity={version:1,title:"Replace with investigation title",instructions:"State the subject task and how to use the control.",controls:[{id:"n",label:"Replace with quantity",kind:"range",initial:0,min:0,max:4,step:1}],scene:{...diagram,description:"Describe which part changes and what it represents."},bindings:[{element:"m1",field:"x",expr:["+",24,["*",20,["var","n"]]]}]};
-  result.exercise={kind:"activity",target:{n:3},rule:["eq",["var","n"],3]};
+  result.activity={format:"r1",title:"Replace with investigation title",instructions:"Explain the subject task and how to use the control.",control:["quantity units",0,4,1,0],scene:{...diagram,description:"Describe the moving and fixed marks and their meaning.",marks:[["rect",24,30,30,30],["rect",84,90,30,30],["text",120,38,"moving quantity"],["text",120,100,"reference quantity"]]},move:[1,"x",20],goal:2};
+  result.exercise=null;
  }
  const intent=investigation?
-  " They asked to start a new investigation. Build a small one-control activity based on the objective: one range, one moving shape with one binding, a clear single target and a private rule with exactly one solution. Make the learner infer the hidden input from a visible output or relationship, not guess or enter a number supplied in the explanation. Label both quantities and their units where relevant. Show the observable goal in instructions (not the answer setting), use a reachable target distinct from initial, and keep the motion and all labels in bounds across the entire range. Use a labelled static reference mark apart from the moving one. Diagram must be null when activity is present. Avoid invented source facts; explicitly call numerical data illustrative. If genuinely not suitable explain why and offer a supervised task.":
+  " They asked for an investigation. Return activity format r1 as shown above, diagram null and exercise null. control is [short label,min,max,step,initial]. move is [1-based index of a rectangle or circle in scene.marks,x or y,pixels per input unit]. goal is a different 1-based rectangle/circle index. Ask them to align the leading coordinate or centre on that axis with the fixed reference. Put the fixed reference at a uniquely reachable coordinate, not the initial one. Keep all positions visible. Describe how that relationship illustrates the assigned lesson, label the quantities and reference, and explain how to investigate without stating the answer. The server derives the private answer; do not output it. Use invented measurements only if explicitly illustrative.":
   visual?" The pupil asked for a visual. Use a clear, compact labelled diagram (2 to 6 elements) grounded in this turn's explanation. Keep all geometry and labels in bounds. If retaining a question, keep its exercise and activity null. Never expose its answer.":"";
 
  return " WIRE FORMAT: output exactly one valid JSON object, including every top-level key and null values. Example of shape only: "+JSON.stringify(result)+

@@ -43,7 +43,7 @@ test("explicit visual intent gets compact geometry while retained tasks stay loc
  assert.match(prompt,/The pupil asked for a visual/);
  assert.equal(example.exercise,null);
  assert.doesNotMatch((await readPrompt({pupilMessage:"Please explain without a diagram"})).prompt,/The pupil asked for a visual/);
- assert.match((await readPrompt({pupilMessage:"Start a new investigation"})).prompt,/exactly one solution/);
+ assert.match((await readPrompt({pupilMessage:"Start a new investigation"})).prompt,/uniquely reachable coordinate/);
 });
 test("academic prompt distinguishes a dialogue from an assessment without skipping review",async()=>{
  let p;
@@ -56,10 +56,15 @@ test("academic prompt distinguishes a dialogue from an assessment without skippi
 });
 test("investigation wire example has a valid typed control and in-bounds geometry",async()=>{
  const {example}=await readPrompt({pupilMessage:"Start a new investigation"});
- const activity=validateActivity({...example.activity,scene:expandModelScene(example.activity.scene)});
- assert.equal(example.diagram,null);
+ const model=makeModelProvider(async()=>({response:example}),"@cf/openai/gpt-oss-20b");
+ const converted=await model.teach(scope),activity=validateActivity(converted.activity);
+ assert.equal(converted.diagram,null);
  assert.equal(activity.bindings.length,1);
- assert.deepEqual(example.exercise.rule,["eq",["var","n"],3]);
+ assert.deepEqual(converted.exercise.target,{n:3});
+ for(const mod of [{goal:1},{goal:3},{move:[1,"x",19]},{control:["quantity",0,2,1,0]}]){
+  const bad=makeModelProvider(async()=>({response:{...example,activity:{...example.activity,...mod}}}),"@cf/openai/gpt-oss-20b");
+  await assert.rejects(bad.teach(scope),SyntaxError);
+ }
 });
 
 test("compact transport cannot bypass bounds or smuggle markup and extras",async()=>{
@@ -74,7 +79,7 @@ test("compact transport cannot bypass bounds or smuggle markup and extras",async
 
 test("investigation request separates an observable task from its private answer",async()=>{
  const {prompt}=await readPrompt({pupilMessage:"Start a new investigation"});
- assert.match(prompt,/infer the hidden input from a visible output/);
- assert.match(prompt,/reachable target distinct from initial/);
- assert.match(prompt,/explicitly call numerical data illustrative/);
+ assert.match(prompt,/server derives the private answer; do not output it/);
+ assert.match(prompt,/uniquely reachable coordinate, not the initial one/);
+ assert.match(prompt,/invented measurements only if explicitly illustrative/);
 });
