@@ -50,7 +50,7 @@ test("academic prompt distinguishes a dialogue from an assessment without skippi
  const model=makeModelProvider(async(_model,args)=>{p=args.messages[0].content;return {response:"REJECT"};},"@cf/openai/gpt-oss-20b");
  assert.equal(await model.verify(scope),"REJECT");
  assert.match(p,/dialogue turn is legitimate with no exercise/);
- assert.match(p,/unique answer/);
+ assert.match(p,/target is reachable and unique/);
  assert.match(p,/unsupported facts, inappropriate content or uncertain correctness/);
  assert.match(p,/Return exactly PASS or REJECT/);
 });
@@ -70,4 +70,11 @@ test("compact transport cannot bypass bounds or smuggle markup and extras",async
  assert.throws(()=>checkedWhiteboard(expandModelScene({...diagram,marks:[["text",24,25,"<img>"]]})));
  const model=makeModelProvider(async()=>({response:{text:"Fixture",sourceIds:["approved-source"],diagram,exercise:null,activity:null}}),"@cf/openai/gpt-oss-20b");
  assert.deepEqual((await model.teach(scope)).diagram,expandModelScene(diagram));
+});
+
+test("investigation request separates an observable task from its private answer",async()=>{
+ const {prompt}=await readPrompt({pupilMessage:"Start a new investigation"});
+ assert.match(prompt,/infer the hidden input from a visible output/);
+ assert.match(prompt,/reachable target distinct from initial/);
+ assert.match(prompt,/explicitly call numerical data illustrative/);
 });
