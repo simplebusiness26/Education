@@ -1,6 +1,10 @@
 # Jamie's Astra — interactive teaching experience
 **Status: founder authorised; ready to implement.** 15 December 2026.
 
+## Active next phase — 16 December 2026 (founder approved)
+**Continue with [BUILD-PLAN.md](BUILD-PLAN.md).** This is the current build instruction for both development teams, superseding earlier Future Mode prescriptions for fixed teaching sequences and subject-specific diagrams/activities. Retain all approved UI work, safety/evidence controls and collaboration requirements. Read the canonical shared log for the verified baseline and coordinate versioned interfaces with founder engineering. Start Jamie's assigned universal renderer, generative activities and conversational experience work; do not independently deploy.
+
+
 ## Latest founder direction — 03:02 UTC, 15 December 2026
 **Priority: conversation-first child UI and evidence-led lesson progression.** Read [CONVERSATION-FIRST-UX.md](CONVERSATION-FIRST-UX.md) before continuing. This supersedes any earlier layout or feature priority that conflicts with a single uncluttered tutor conversation. Preserve completed work, but integrate demonstrations into the tutor's flow rather than expose them as a dashboard. The founder wants to speak naturally to the tutor, see one activity when appropriate, submit it clearly, receive feedback, prove understanding, move to the next concept, and receive a completion result. Coordinate any lesson-controller/API changes with founder-side engineering and Dot; do not duplicate concurrent branches.
 
