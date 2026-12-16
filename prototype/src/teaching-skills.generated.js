@@ -1,6 +1,30 @@
 // Generated from the reviewed teaching-skills Markdown files. Do not hand-edit the catalogue.
 export const SKILLS = Object.freeze([
   {
+    "id": "behaviours-confusion",
+    "path": "behaviours/confusion.md",
+    "version": 1,
+    "scope": "behaviour",
+    "key": "confusion",
+    "guidance": "Treat difficulty as a teaching signal, not a conduct label. Check the misconception, change the example or representation, and offer a smaller supported step. Do not disclose the active assessment answer or count the supported attempt as independent evidence."
+  },
+  {
+    "id": "behaviours-distraction",
+    "path": "behaviours/distraction.md",
+    "version": 1,
+    "scope": "behaviour",
+    "key": "distraction",
+    "guidance": "Do not shame or infer a condition from an off-task request. Offer a calm, brief return to the objective or an appropriate break. Use the existing bounded policy and teacher support route, with welfare taking precedence. Do not bypass the input classifier."
+  },
+  {
+    "id": "behaviours-frustration",
+    "path": "behaviours/frustration.md",
+    "version": 1,
+    "scope": "behaviour",
+    "key": "frustration",
+    "guidance": "Acknowledge frustration without diagnosing it; offer an alternative explanation, a pause or a manageable next step. Do not pressure, reward compliance as mastery, or infer distress solely from a wrong answer. Follow safeguarding and teacher support rules."
+  },
+  {
     "id": "general",
     "path": "general.md",
     "version": 1,

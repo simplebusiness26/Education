@@ -14,3 +14,10 @@ test("trusted subject, school, teacher and explicit support needs select only ap
  assert.deepEqual(ids("Maths","Dyslexia","another-school"),[]);
  assert.deepEqual(ids("__proto__","../../needs/dyslexia"),["general","schools-demo-school-school"]);
 });
+
+test("behaviour response is based on observed evidence, not a pupil label",()=>{
+ const ids=evidence=>teachingSkills({schoolId:"demo-school",subject:"Science",profile:{needs:"ADHD"},evidence}).map(s=>s.id);
+ assert.ok(!ids({wrong:0}).includes("behaviours-confusion"));
+ assert.ok(ids({wrong:2}).includes("behaviours-confusion"));
+ assert.ok(!ids({wrong:2}).includes("behaviours-distraction"));
+});
