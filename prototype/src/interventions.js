@@ -1,3 +1,4 @@
+import {syllabus} from "./syllabus.js";
 import {topics,prior,graph,retentionFor} from "./continuity.js";
 import {memory,preferences,recommendation} from "./learning-memory.js";
 import {FutureSession,exact} from "./future-session.js";
@@ -48,7 +49,7 @@ export class ReviewedSession extends FutureSession{
     status:prior(b,id,now),due:ret?.dueAt,assigned:m.assignments.includes(id),ignored:m.ignored.includes(id),
     suggestion:recommendation(b,topics[id])};
   });
-  return {version:1,name:this.profile.name,id:this.profile.id,revision:b.core.revision,lesson:b.activeKey,
+  return {version:1,...(this.autonomyEnabled?{coverage:{version:1,scheduled:syllabus.scheduled,objectives:syllabus.objectives,review:syllabus.review}}:{}),name:this.profile.name,id:this.profile.id,revision:b.core.revision,lesson:b.activeKey,
    subject:t?.subject,title:t?.title,stage:a?.stage==="awaiting-teacher"?"paused":a?.stage,
    completed:[...Object.values(b.archived).map(x=>x.active),a].filter(x=>x?.stage==="completed").length,
    adjustments:this.profile.adjustments,plan:t?preferences(b,t):m.defaults,objectives,

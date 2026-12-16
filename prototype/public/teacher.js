@@ -75,6 +75,11 @@ function render(){
   detail.hidden=false;
   const title=make("h2",p.name+" · learning record");title.tabIndex=-1;
   detail.append(title,make("p",p.adjustments.join(" · ")),make("p",p.missing.length?"Earlier lessons with no record · "+p.missing.map(x=>x.replace(/^d(\d+)-p(\d+)$/,"Day $1, lesson $2")).join(" · "):""));
+  if(p.coverage){
+   const c=p.coverage,review=make("details","");
+   review.append(make("summary",c.scheduled+" scheduled periods · "+c.objectives+" objectives · "+c.review.length+" mappings awaiting teacher validation"),make("p",c.review.join(", ")));
+   detail.append(review);
+  }
   if(p.lesson)detail.append(make("p","Choose a note before taking action."));
   if(p.lesson&&p.stage!=="completed")controls(detail,p,p.lesson,[p.stage==="paused"?"resume":"pause","review"]);
   for(const o of p.objectives){

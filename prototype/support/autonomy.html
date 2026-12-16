@@ -1,0 +1,63 @@
+<!doctype html><meta charset="utf-8"><title>Running</title>
+<iframe height="844" width="390" title="Astra browser test"></iframe>
+<script type="module">
+const f=document.querySelector("iframe"),doc=()=>f.contentDocument;
+const el=id=>doc().getElementById(id),button=name=>[...doc().querySelectorAll("button")].find(b=>b.textContent===name&&b.offsetWidth);
+let step="";
+async function wait(fn,label){
+ step=label;
+ for(let i=0;i<150;i++){if(fn())return;await new Promise(r=>setTimeout(r,20))}
+ throw Error(label);
+}
+async function go(path){
+ await new Promise(resolve=>{f.onload=resolve;f.src=path});
+ f.contentWindow.addEventListener("error",e=>document.title="FAIL "+e.message);
+}
+function check(){
+ if(doc().documentElement.scrollWidth>f.clientWidth)throw Error("overflow "+doc().documentElement.scrollWidth);
+}
+async function click(label){
+ if(/^\d\/4$/.test(label))doc().querySelector(".numberChoice").open=true;
+ await wait(()=>button(label)&&!button(label).disabled,label);
+ button(label).click();
+ await wait(()=>!el("backToProfiles")?.disabled,"response "+label);
+ if(label==="Open lesson"&&button("I’m ready"))await click("I’m ready");
+ check();
+}
+async function send(value){
+ if(value!==undefined){
+  const input=doc().querySelector('#assessment input');
+  input.value=value;input.dispatchEvent(new Event("input"));
+ }
+ await click("Send my answer");
+}
+async function select(name){
+ await go("/future.html");
+ if(!doc().querySelector('a[href="/teacher.html"]'))throw Error("teacher path");
+ el("pupilPath").click();await click("Choose "+name);
+}
+try{
+ localStorage.removeItem("astra-future-session-v1");
+ for(const [name,width] of [["Oliver",320],["Sophie",390],["Jacob",430],["Amelia",768]]){
+  f.width=width;
+  await select(name);
+  el("picker").open=true;el("schedule").value="science-graphs";
+  await click("Open selected lesson");
+  const slider=()=>doc().querySelector(".investigation input[type=range]");
+  await wait(slider,"slider");
+  slider().focus();
+  if(doc().activeElement!==slider()||!slider().labels.length)throw Error("Missing slider label or focus");
+  slider().value=3;slider().dispatchEvent(new Event("input"));
+  if(doc().querySelector('.investigation [data-element="marker"]').getAttribute("cx")!=="160")throw Error("Graph did not update");
+  await select(name);await wait(slider,"local recovery");
+  if(slider().value!=="3")throw Error("Lost local draft");
+  await click("Save");el("message").value="Show another example";await click("Send");
+  if(slider().value!=="3"||!doc().querySelector("#conversation figure"))throw Error("Lost work on alternate");
+  await click("Submit");await wait(()=>el("assessment").innerText.includes("Calculate"),"independent");
+  if(slider())throw Error("Guided control still active");
+  await send("16");await wait(()=>el("futureStatus").innerText.includes("complete"),"complete");
+  check();
+ }
+ document.title="PASS autonomous synthetic journeys";
+}catch(e){document.title="FAIL "+step+" "+e.message;throw e}
+</script>

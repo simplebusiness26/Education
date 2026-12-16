@@ -166,3 +166,15 @@ body:not(.teaching) header{background:white}
 .generated-whiteboard svg{display:block;width:100%;height:auto;max-height:none}
 .generated-whiteboard figcaption{margin-top:.5rem;color:var(--ink);overflow-wrap:anywhere}
 .generated-whiteboard figcaption p{margin:.3rem 0 0}
+
+.generated-whiteboard{overflow:auto;max-width:100%;box-sizing:border-box;margin-inline:0}
+.generated-whiteboard svg{max-width:none}
+.generated-whiteboard figcaption{position:sticky;left:0}
+.investigation{min-inline-size:0;max-width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:1rem;overflow-wrap:anywhere;padding:1rem}
+.investigation legend{font-size:1.15rem;font-weight:700;max-width:100%}
+.investigation label,.investigation output,.investigation small{display:block;margin:.7rem 0}
+.investigation input,.investigation button,.investigation select{min-height:44px;max-width:100%;vertical-align:middle}
+.investigation input[type=range]{display:block;width:100%}
+.investigation input[type=checkbox]{width:1.5rem}
+.investigation output{font-weight:bold}
+.reading,.generated-whiteboard:focus-visible,.investigation :focus-visible{outline:3px solid #246aac;outline-offset:2px}

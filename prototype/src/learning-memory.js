@@ -15,6 +15,13 @@ export function change(b,t,message,profile){
  const m=memory(b);
  // A negated alternative should not get saved as a second preference.
  let s=norm(message.trim()).replace(/^(?:i )?(?:don't|do not) (?:understand|get it)\b[^.!?;]*[.!?;,]\s*/,"");
+ const interest=s.match(/^(?:please )?(remember|forget|replace|actually)(?: that)?(?: i like| my interest in| my interests? with)? (football|music|animals|space|art|games|nature|sport|cooking|dancing|reading|trains|dinosaurs|gardening|swimming|science)[.!]?$/);
+ if(interest){
+  const [,verb,topic]=interest,rest=(m.interests||[]).filter(x=>x!==topic);
+  m.interests=verb==="forget"?rest:verb==="remember"?[...rest,topic].slice(-4):[topic];
+  return verb==="forget"?"Interest removed.":"Interest saved. You can ask me to forget it.";
+ }
+ if(/^(?:please )?forget (?:all |my )?interests[.!]?$/.test(s)){m.interests=[];return "Interests cleared."}
  const explicitSave=/\b(remember|always|prefer|save|default|from now on)\b/.test(s);
  const example=s.match(/\b(chocolate|pizza)\b/);
  const correction=s.match(/(?:instead of|rather than) (.+)$/);
@@ -29,7 +36,7 @@ export function change(b,t,message,profile){
  if(/\b(forget|reset|start fresh|fresh start)\b/.test(s)&&
     (/setting|preference|subject|default|topic|everything|fresh|fractions/.test(s)||subjects.some(x=>s.includes(norm(x))))){
   if(/all preferences|everything|all settings/.test(s)){
-   m.defaults={...profile.preferences};m.subjects={};m.topics={};
+   m.defaults={...profile.preferences};m.subjects={};m.topics={};m.interests=[];
   }else if(scope==="defaults")m.defaults={...profile.preferences};
   else delete m[scope][key];
   m.temporary={};delete m.pending;

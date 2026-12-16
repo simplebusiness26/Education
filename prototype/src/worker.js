@@ -76,7 +76,7 @@ export class PupilState {
     const raw=await req.text();if(raw.length>4096)return bad("Request too large",413);
     const body=JSON.parse(raw);if(!body||typeof body!=="object"||Array.isArray(body))return bad("Invalid request");
     if(path==="/api/future/start"){requested=body.lessonId;return json(await future.start(b,requested,"lesson"));}
-    if(["/api/future/workspace","/api/future/answer","/api/future/help","/api/future/human-help","/api/future/resume","/api/future/continue"].includes(path))return json(await future.action(b,path.slice("/api/future/".length),body));
+    if(["/api/future/activity","/api/future/workspace","/api/future/answer","/api/future/help","/api/future/human-help","/api/future/resume","/api/future/continue"].includes(path))return json(await future.action(b,path.slice("/api/future/".length),body));
     return bad("Not found",404);
    }catch(e){
     if(e.code==="ANSWER_FORMAT")return json({error:"Enter the missing top number, or the whole fraction with the denominator shown.",outcome:{kind:"local",code:"answer-format",retryable:true}},422);
