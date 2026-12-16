@@ -51,6 +51,9 @@ function render(){
  detail.hidden=true;
  const urgency=el("urgency").value,subject=el("subject").value;
  const events=[];
+ const active=rows.filter(p=>p.lesson).length;
+ const count=rows.reduce((n,p)=>n+p.reviews.filter(r=>open(r)&&r.type!=="service").length,0);
+ el("overview").textContent=count?count+" open "+(count===1?"request":"requests")+" to check. Select Needs support.":active?"Select a pupil to see their latest work.":"Try a pupil lesson first, then return here and press Refresh.";
  for(const p of rows){
   if(el("pupil").value&&el("pupil").value!==p.id)continue;
   if(subject&&subject!==p.subject&&!p.objectives.some(o=>o.subject===subject))continue;
@@ -60,6 +63,8 @@ function render(){
    make("p",p.objectives.reduce((n,o)=>n+o.independent,0)+" independent passes · "+p.reviews.filter(r=>r.type!=="service"&&open(r)).length+" open"),
    make("p",p.objectives.filter(o=>["difficulty","needs verification","due"].includes(o.status)).map(o=>o.title+" · "+o.status).join(", ")),
    button("Inspect "+p.name,()=>inspect(p.id)));
+  const badge=make("span",p.name[0]);badge.className="avatar";badge.setAttribute("aria-hidden","true");
+  card.firstChild.prepend(badge);
   roster.append(card);
   for(const r of p.reviews){
    if(urgency==="closed"?open(r):!open(r)||urgency&&urgency!==r.severity)continue;
@@ -69,7 +74,8 @@ function render(){
   if(p.id!==selected)continue;
   detail.hidden=false;
   const title=make("h2",p.name+" · learning record");title.tabIndex=-1;
-  detail.append(title,make("p",p.adjustments.join(" · ")),make("p","No recorded lesson for these earlier periods · "+(p.missing.join(", ")||"none identified")));
+  detail.append(title,make("p",p.adjustments.join(" · ")),make("p",p.missing.length?"Earlier lessons with no record · "+p.missing.map(x=>x.replace(/^d(\d+)-p(\d+)$/,"Day $1, lesson $2")).join(" · "):""));
+  if(p.lesson)detail.append(make("p","Choose a note before taking action."));
   if(p.lesson&&p.stage!=="completed")controls(detail,p,p.lesson,[p.stage==="paused"?"resume":"pause","review"]);
   for(const o of p.objectives){
    const a=make("article","");
@@ -82,16 +88,18 @@ function render(){
   }
   detail.append(make("h3","Evidence · latest first"));
   for(const x of [...p.attempts].reverse()){
-   const a=make("details","");a.append(make("summary",[x.objective,x.independent?"Independent":"Guided",x.correct?"correct":"retry",x.disputed?"disputed":""].join(" ")),
+   const a=make("details","");a.append(make("summary",[p.objectives.find(o=>o.id===x.objective)?.title||x.objective,x.independent?"Independent":"Guided",x.correct?"correct":"retry",x.disputed?"disputed":""].join(" ")),
     make("p",[when(x.at),x.kind,x.source,x.plan.format,x.plan.pace,"difficulty "+x.difficulty,x.delayed?"delayed recall":"",x.detail].filter(Boolean).join(" · ")));
    controls(a,p,x.id,[x.disputed?"restore":"dispute"]);detail.append(a);
   }
-  detail.append(make("h3","Demo audit trail"));
-  for(const x of [...p.history].reverse())detail.append(make("p",[when(x.at),x.action,x.target,x.reason].join(" · ")));
+  const audit=make("details","");audit.append(make("summary","Action history"));detail.append(audit);
+  for(const x of [...p.history].reverse())audit.append(make("p",[when(x.at),x.action,x.target,x.reason].join(" · ")));
  }
+ if(!roster.childElementCount)roster.append(make("p","No pupils match these filters."));
  events.sort(([,a],[,b])=>a.severity.localeCompare(b.severity)||b.updated-a.updated);
  for(const [p,r] of events){
   const a=make("article","");
+  if(r.severity==="priority")a.className="priority";
   a.append(make("h3",p.name+" · "+r.reason),make("strong",[r.severity,r.status,r.objective,r.lesson].join(" · ")),
    make("p",when(r.updated)+" · "+r.source+" · count "+r.count),make("p",r.detail||""),make("p",r.tried+". "+r.next+"."),
    button("Open evidence",()=>inspect(p.id)));
@@ -100,7 +108,7 @@ function render(){
   (r.type==="service"?operations:queue).append(a);
  }
  if(!operations.childElementCount)operations.append(make("p","No matching interruptions."));
- if(!queue.childElementCount)queue.append(make("p","No matching interventions."));
+ if(!queue.childElementCount)queue.append(make("p","No matching requests."));
 }
 for(const id of ["pupil","subject","urgency"])el(id).onchange=render;
 el("refresh").onclick=()=>load();load();

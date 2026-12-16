@@ -17,6 +17,7 @@ function check(){
  if(doc().documentElement.scrollWidth>f.clientWidth)throw Error("overflow "+doc().documentElement.scrollWidth);
 }
 async function click(label){
+ if(/^\d\/4$/.test(label))doc().querySelector(".numberChoice").open=true;
  await wait(()=>button(label)&&!button(label).disabled,label);
  button(label).click();
  await wait(()=>!el("backToProfiles")?.disabled,"response "+label);
@@ -31,11 +32,25 @@ async function send(value){
  await click("Send my answer");
 }
 async function select(name){
- await go("/future.html");await click("Choose "+name);
+ await go("/future.html");
+ if(!doc().querySelector('a[href="/teacher.html"]'))throw Error("teacher path");
+ el("pupilPath").click();await click("Choose "+name);
 }
 try{
  localStorage.removeItem("astra-future-session-v1");
- await select("Oliver");await click("Open lesson");
+ await select("Oliver");
+ if(el("picker").open||!el("topic").innerText.includes("Equivalent fractions"))throw Error("automatic first lesson");
+ const frame=f.contentWindow,sendRequest=frame.fetch.bind(frame);
+ let failOnce=true;
+ frame.fetch=(url,opts)=>{
+  if(failOnce&&url.endsWith("/start")){
+   failOnce=false;
+   return Promise.resolve(new frame.Response(JSON.stringify({error:"Checked explanation unavailable"}),{status:409}));
+  }
+  return sendRequest(url,opts);
+ };
+ await click("Open lesson");
+ await click("Try again");await click("I’m ready");
  async function chat(text){
   el("message").value=text;await click("Send");
   if(!el("conversation").innerText.includes(text))throw Error("missing pupil turn");
@@ -74,6 +89,7 @@ try{
   f.width=i===1?768:390;document.title=name+" "+f.width;
   await select(name);await click("Open lesson");
   if(i===1){
+   doc().querySelector(".numberChoice").open=true;
    await wait(()=>button("2/4"),"keyboard start");
    button("2/4").focus();
    document.title="KEY · Press Enter on two quarters";
@@ -81,9 +97,10 @@ try{
   }else await click("2/4");
   await select(name);await send();
   await wait(()=>doc().body.innerText.includes("Two quarters"),"restored action");
+  if(doc().body.innerText.includes("Cut through the centre")||doc().body.innerText.includes("half the circle"))throw Error("mismatched cue");
   await click("1/4");await send();await click("3/4");await send();
   await send("6");await send("2");await send("4");
-  await select(name);await wait(()=>button("Next lesson"),"persist completion");
+  await select(name);await wait(()=>el("nextLesson").offsetWidth&&el("nextLesson").innerText.includes("English"),"persist completion");
   await go("/teacher.html");await click("Inspect "+name);
   const row=[...el("queue").querySelectorAll("article")].find(x=>x.innerText.includes(name));
   row.querySelector("select").selectedIndex=1;
@@ -97,7 +114,8 @@ try{
  for(const [id,values] of [["d4-p2",null],["d9-p2",null],["d14-p2",[9,4]],["d5-p3",[4]],["d6-p4",[]]]){
   document.title=id;
   localStorage.removeItem("astra-future-session-v1");
-  await select("Oliver");el("schedule").value=id;await click("Open lesson");
+  await select("Oliver");el("picker").open=true;el("schedule").value=id;await click("Open selected lesson");
+  if(button("I’m ready"))await click("I’m ready");
   await click("Show diagram");
   if(!values){
    [...el("assessment").querySelectorAll("select")].forEach((x,i)=>{x.focus();x.selectedIndex=i+1;x.dispatchEvent(new Event("change"))});
@@ -111,8 +129,16 @@ try{
   for(let i=0;i<2;i++){
    el("assessment").querySelector("[aria-pressed]").click();await send();
   }
-  await wait(()=>button("Next lesson"),"completed");
+  await wait(()=>el("nextLesson").offsetWidth,"completed");
  }
- document.title="PASS four journeys and five subject activities";
+ localStorage.removeItem("astra-future-session-v1");
+ await select("Oliver");await click("Open lesson");
+ el("options").open=true;await click("Short steps");
+ el("options").open=true;
+ if(!el("settings").textContent.includes("short pace"))throw Error("quick setting");
+ await click("Take a break");await click("Resume adult demonstration");
+ await click("← Pupils");await click("Choose Amelia");
+ if(!el("startCard").offsetWidth||el("conversation").innerText)throw Error("profile switch");
+ document.title="PASS four journeys, five subject activities and friendly start";
 }catch(e){document.title="FAIL "+step+" "+e.message+" "+doc().body.innerText.slice(-550)}
 </script>
