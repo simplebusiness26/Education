@@ -1,7 +1,8 @@
 import {mountActivity} from "./activity-view.mjs";
 import {checkedTeachingDiagram,appendTeachingDiagram,diagramDescription,recoverCards} from "./whiteboard-turn.mjs";
 const el=id=>document.getElementById(id);
-const demoTrace=new URLSearchParams(location.search).get("trace")==="1";
+// The server decides whether synthetic-demo traces are enabled; always collapse the receipt.
+const demoTrace=new URLSearchParams(location.search).get("trace")!=="0";
 const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;};
 let profile=null,session=null,lesson=null,periods=[],enabled=false,busy=false;
 const status=text=>el("futureStatus").textContent=text;
@@ -352,7 +353,8 @@ async function ask(message){
 function appendTeachingTrace(turn,s){
  if(!demoTrace||s.welfarePause||!s.teachingTrace||s.teachingTrace.revision!==s.revision)return;
  const t=s.teachingTrace,details=node("details",null,"teaching-trace");
- details.open=true;details.append(node("summary","Teaching trace · "+t.outcome));
+ details.open=false;details.append(node("summary","Teaching details"));
+ details.append(node("p","Outcome · "+t.outcome));
  if(!t.skills.length)details.append(node("p","No teaching skill files sent in this turn."));
  for(const skill of t.skills)details.append(node("p","Skill · "+skill.path+" · v"+skill.version));
  const labels={routine:"Tutor generation",advanced:"Advanced tutor generation",academic:"Academic verification",safety:"Safety screening",intent:"Intent screening"};
