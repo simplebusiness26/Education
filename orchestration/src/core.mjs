@@ -198,18 +198,24 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
  async function generateLesson(o,s,plan,e,ctx,trace,reason,message=null,retainQuestion=false){
   const stage=s.stage,retained=retainQuestion&&stage==="guided"&&s.generatedQuestion?s.generatedQuestion:null,context={generative:true,retainQuestion:!!retained,priorExplanations:(s.teachingHistory||[]).slice(-3),objective:o.title,objectiveId:o.id,subject:o.subject,sources:o.sources.map(({id,excerpt})=>({id,excerpt})),stage,strategy:plan.strategy,difficulty:plan.difficulty,reason,evidence:{attempts:e?.attempts||0,wrong:e?.wrong||0,independent:e?.independent||0},previous:s.generatedQuestion?{prompt:s.generatedQuestion.prompt,text:s.generatedText,diagram:s.generatedDiagram}:null,usedPrompts:(s.generatedSignatures||[]).slice(-12),previousOutcome:s.lastOutcome||null,...(message?{pupilMessage:message}:{})};
   if(typeof teachingContext==="function")context.presentation=teachingContext({objective:o,plan,evidence:e,reason});
-  let rejection="no-provider";
+  if(retained)context.retainedPrompt=retained.prompt; // Trusted, generated assessment text only; never include the answer in the teaching prompt.
+  let rejection="no-provider",academicRetry=false;
   const routes=selectRoute({plan,objective:o,reason:reason==="help"&&s.wrong>=2?"persistent-misconception":reason,registry});
   for(const role of routes){for(let attempt=0;attempt<2;attempt++){
    try{
     rejection="provider-or-format";await ensureCredits(ctx,packageUnits(role));
-    const g=await invoke(role,"teach",attempt?{...context,retryFormat:true}:context,ctx,trace);
+    const g=await invoke(role,"teach",attempt?{...context,...(academicRetry?{retryAcademic:true}:{retryFormat:true})}:context,ctx,trace);
     rejection="invalid-lesson-shape";
     const candidate=generatedActivity(g.result,o,stage,s);if(retained)candidate.question=retained;
     if(reason==="help"&&candidate.text.trim().toLowerCase()===s.generatedText?.trim().toLowerCase())throw fail("EXPLANATION_NOT_CHANGED");
     rejection="academic-verification";
     const verification=await invoke("academic","verify",{...context,candidate,answer:candidate.question.answer},ctx,trace);
-    if(verification.result!=="PASS")break;
+    if(verification.result!=="PASS"){
+     // Retry one rejected retained-question explanation, never promote the rejected candidate.
+     // Malformed verdicts and all other turns still fail closed.
+     if(retained&&attempt===0&&verification.result==="REJECT"&&!academicRetry){academicRetry=true;continue;}
+     break;
+    }
     rejection="output-safety";
     const guard=await invoke("safety","screen",{kind:"output",text:JSON.stringify({text:candidate.text,diagram:candidate.diagram,question:publicQuestion(candidate.question)})},ctx,trace);
     if(guard.result!=="SAFE")throw fail("OUTPUT_SAFETY_REJECTED");
