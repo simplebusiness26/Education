@@ -117,3 +117,53 @@ function render(){
 }
 for(const id of ["pupil","subject","urgency"])el(id).onchange=render;
 el("refresh").onclick=()=>load();load();
+
+// Synthetic browser-scoped library. The editor key is held only in page memory.
+const skillsRoot=el("skills-editor");
+let skillLibrary=null,skillId="",skillBusy=false,skillKey="";
+async function skillRequest(body){
+ const headers={"X-Demo-View":"teacher-v1","X-Demo-Profile":"oliver","X-Demo-Session":session,"Content-Type":"application/json"};
+ if(body)headers["X-Demo-Skills-Key"]=skillKey;
+ const response=await fetch("/api/future/teaching-skills",{method:body?"POST":"GET",cache:"no-store",headers,body:body?JSON.stringify(body):undefined});
+ const result=await response.json();if(!response.ok)throw Error(result.error||"Teaching skills unavailable.");
+ return result;
+}
+async function loadSkills(body){
+ if(skillBusy)return;
+ skillBusy=true;
+ try{skillLibrary=await skillRequest(body);renderSkills(body?"Saved.":"");}
+ catch(e){const status=el("skills-status");if(status)status.textContent=e.message;else skillsRoot.textContent=e.message;}
+ finally{skillBusy=false;}
+}
+function renderSkills(message=""){
+ skillsRoot.replaceChildren();
+ const status=make("p",message);status.id="skills-status";status.setAttribute("role","status");
+ skillsRoot.append(status);
+ if(!skillLibrary.editable)skillsRoot.append(make("p","Read-only demo library. An authorised editor key must be configured before changes can be published."));
+ const scope=make("select","");scope.setAttribute("aria-label","Teaching skill");
+ for(const c of skillLibrary.cards)scope.add(new Option(c.path.replace(".md","")+" · v"+c.published.version,c.id));
+ if(!skillLibrary.cards.some(c=>c.id===skillId))skillId=skillLibrary.cards[0]?.id||"";
+ scope.value=skillId;scope.onchange=()=>{skillId=scope.value;renderSkills()};
+ skillsRoot.append(scope);
+ const c=skillLibrary.cards.find(c=>c.id===skillId);if(!c)return;
+ skillsRoot.append(make("h3",c.path),make("p","Published version "+c.published.version),make("p",c.published.guidance));
+ const label=make("label","Draft teaching guidance (maximum 600 characters)");
+ const edit=make("textarea","");edit.value=c.draft??c.published.guidance;edit.maxLength=600;edit.rows=5;edit.disabled=!skillLibrary.editable;label.append(edit);skillsRoot.append(label);
+ const keyLabel=make("label","Demo editor key");
+ const keyInput=make("input","");keyInput.type="password";keyInput.autocomplete="off";keyInput.maxLength=64;keyInput.value=skillKey;keyInput.disabled=!skillLibrary.editable;keyInput.oninput=()=>{skillKey=keyInput.value};keyLabel.append(keyInput);skillsRoot.append(keyLabel);
+ const send=(action,extra={})=>loadSkills({action,id:c.id,revision:skillLibrary.revision,...extra});
+ const controls=make("div","");controls.className="teacherTools";
+ const save=button("Save draft",()=>send("save",{guidance:edit.value.trim()}));
+ const discard=button("Discard draft",()=>send("discard"));
+ const publish=button("Publish saved draft",()=>{if(edit.value.trim()!==c.draft){status.textContent="Save your draft before publishing.";return;}if(confirm("Publish this reviewed guidance for future teaching in this demo?"))send("publish",{confirm:true});});
+ for(const b of [save,discard,publish]){b.disabled=!skillLibrary.editable;controls.append(b);}
+ if(c.draft===null){discard.disabled=true;publish.disabled=true;}
+ controls.append(button("Refresh skills",()=>loadSkills()));skillsRoot.append(controls);
+ const history=make("details","");history.append(make("summary","Version history and rollback"));
+ const versions=[...c.history].reverse();
+ if(!versions.some(v=>v.version===1)&&c.published.version!==1)versions.push({version:1,guidance:"Original Markdown seed"});
+ for(const v of versions){const row=make("div","");row.append(make("p","Version "+v.version+" · "+v.guidance));const restore=button("Restore version "+v.version,()=>{if(confirm("Publish this earlier guidance as a new version?"))send("rollback",{version:v.version,confirm:true});});restore.disabled=!skillLibrary.editable;row.append(restore);history.append(row);}
+ skillsRoot.append(history);
+ const audit=make("details","");audit.append(make("summary","Recent changes"));for(const e of [...skillLibrary.audit].reverse())audit.append(make("p",when(e.at)+" · "+e.action+" · "+e.id+" · v"+e.version));skillsRoot.append(audit);
+}
+if(skillsRoot)loadSkills();

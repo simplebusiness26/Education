@@ -121,14 +121,16 @@ function lessonContract(c){
   (c.retryFormat?" A prior attempt failed this exact output contract. Match the key names, types, source IDs and required diagram now.":"")+
   (c.retryAcademic?" The earlier explanation did not pass academic review. Use this different worked example, check its arithmetic, and keep the original assessment unanswered.":"");
 }
-export function makeModelProvider(run,model){
+export function makeModelProvider(run,model,{onTeachDispatch}={}){
  if(typeof run!=="function"||typeof model!=="string"||!model)throw Error("INVALID_PROVIDER");
  const call=(prompt,payload)=>{
  const generating=prompt===generativeTeacher||prompt===whiteboardTeacher;
  const system=payload.autonomous&&prompt===whiteboardTeacher?tutorContract+compactSceneRules+autonomousWire(payload):
   payload.autonomous&&prompt===generativeAcademic?autonomousReview():
   prompt===whiteboardTeacher?prompt+whiteboardContract(payload):prompt===generativeTeacher?prompt+lessonContract(payload):prompt===generativeAcademic&&payload.whiteboardVersion===1?prompt+" For a v1 scene reconstruct the meaning of shapes, arrows, coordinates, text, layers and description; check relationships, labels, concept and sources. Reject inconsistent geometry, uncertain facts and any answer leakage.":prompt;
- return run(model,{messages:[{role:"system",content:system},{role:"user",content:JSON.stringify(payload)}],max_tokens:prompt===whiteboardTeacher?3072:prompt===generativeTeacher?1024:512,temperature:0.1,stream:false,...(generating&&!/^@cf\/openai\/gpt-oss-/.test(model)?{response_format:{type:"json_object"}}:{})});
+ const options={messages:[{role:"system",content:system},{role:"user",content:JSON.stringify(payload)}],max_tokens:prompt===whiteboardTeacher?3072:prompt===generativeTeacher?1024:512,temperature:0.1,stream:false,...(generating&&!/^@cf\/openai\/gpt-oss-/.test(model)?{response_format:{type:"json_object"}}:{})};
+ if(generating&&onTeachDispatch)onTeachDispatch(payload.presentation?.teachingGuidance?.skills);
+ return run(model,options);
  };
  const ask=async(prompt,payload)=>responseText(await call(prompt,payload));
  return {teach:async c=>{const r=await call(c.generative?(c.whiteboardVersion===1?whiteboardTeacher:generativeTeacher):teacher,c);const v=c.generative&&r?.response&&typeof r.response==="object"&&!Array.isArray(r.response)?r.response:parseJSON(responseText(r));return c.autonomous?expandModelTurn(v):v;},verify:c=>ask(c.generative?generativeAcademic:academic,c),screen:async c=>{const label=(await ask(safety,c)).trim().toUpperCase();if(!["SAFE","WELFARE","INTEGRITY","OFFTOPIC","UNSAFE"].includes(label))throw Object.assign(Error("INVALID_SCREEN_RESULT"),{code:"INVALID_SCREEN_RESULT"});return label;}};

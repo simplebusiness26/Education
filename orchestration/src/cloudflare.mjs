@@ -13,7 +13,7 @@ export function createCloudflareProviders(binding,policy={}){
  };
  const registry={routine:{id:"gpt-oss-20b",enabled:enabled("routine"),mode:"live",capability:"teach",units:1},advanced:{id:"gpt-oss-120b",enabled:enabled("advanced"),mode:"live",capability:"teach",units:3},academic:{id:"gpt-oss-20b-review",enabled:enabled("routine"),mode:"live",capability:"verify",units:1},safety:{id:"llama-guard-3-8b",enabled:enabled("guard"),mode:"live",capability:"screen",units:1}};
  if(policy.generative===true)registry.intent={id:"gpt-oss-20b-intent",enabled:enabled("routine"),mode:"live",capability:"screen",units:1};
- return {registry,providers:{...(policy.generative===true?{intent:makeModelProvider(run,MODELS.routine)}:{}),routine:makeModelProvider(run,MODELS.routine),advanced:makeModelProvider(run,MODELS.advanced),academic:makeModelProvider(run,MODELS.routine),safety:{screen:async p=>{
+ return {registry,providers:{...(policy.generative===true?{intent:makeModelProvider(run,MODELS.routine)}:{}),routine:makeModelProvider(run,MODELS.routine,{onTeachDispatch:policy.onTeachDispatch}),advanced:makeModelProvider(run,MODELS.advanced,{onTeachDispatch:policy.onTeachDispatch}),academic:makeModelProvider(run,MODELS.routine),safety:{screen:async p=>{
  if(!enabled("guard"))throw failure("LIVE_DISABLED");
  // Guard is not a complete welfare detector or educational assessor.
  if(p.kind!=="output"&&!(policy.generative===true&&p.kind==="input"))return "UNSAFE";

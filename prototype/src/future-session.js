@@ -16,6 +16,8 @@ export class FutureSession extends DemoOrchestration{
   const stateKey="future-v1:"+session+":"+profile.id;
   super({get:k=>store.get(k),put:(k,v)=>k===stateKey?Promise.resolve():store.put(k,v)},env,
    {profile,stateKey,pupilId:"future-"+profile.id+"-"+session,generative:true});
+  this.skillsScope=session;
+  this.teachingTraceEnabled=env.ENABLE_DEMO_TEACHING_TRACE==="true"&&env.DEMO_TEACHING_TRACE_REQUESTED===true;
   this.autonomyEnabled=env.ENABLE_FUTURE_AUTONOMY==="true"&&env.ENABLE_FUTURE_WHITEBOARD==="true";
   this.persist=b=>{
    if(b.core.active?.autonomous){

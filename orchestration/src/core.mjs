@@ -174,7 +174,7 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
  if(generative){await ensureCredits(ctx,meta.units);ctx.credit-=meta.units;}else{
  const reservation=await budget.reserve({day:today(clock()),schoolId:ctx.schoolId,pupilId:ctx.pupilId,units:meta.units,role,requestId:ctx.requestId,ordinal:trace.length,limit:maxCalls});
  if(!reservation?.ok)throw fail("QUOTA_EXHAUSTED");}
- const entry={role,model:meta.id,mode:meta.mode,result:"failed",units:meta.units,durationMs:0};trace.push(entry);const started=performance.now();
+ const entry={role,model:meta.id,mode:meta.mode,result:"failed",dispatched:false,units:meta.units,durationMs:0};trace.push(entry);const started=performance.now();
  // A queued admission can complete after the caller has already fallen back.
  // Never start the provider after that deadline. Calls already started retain
  // admission until the provider settles; the reserved units are not refunded.
@@ -183,11 +183,14 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
  const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>{expired=true;reject(fail("PROVIDER_TIMEOUT"));},Math.max(0,expiresAt-started));});
  const start=()=>{
   if(expired||performance.now()>=expiresAt)throw fail("PROVIDER_TIMEOUT");
+  entry.dispatched=true;
   return p[method](clean(payload));
  };
  try{result=await Promise.race([Promise.resolve().then(()=>admission?admission.run(role==="safety"||role==="intent"?"safety":"teaching",start):start()),deadline]);}
  catch(error){if(generative)entry.result=serviceCode(error);throw error;}finally{clearTimeout(timer);entry.durationMs=Math.max(0,Math.round(performance.now()-started));}
- entry.result="returned";
+ entry.result=role==="academic"?(result==="PASS"?"PASS":result==="REJECT"?"REJECT":"invalid-verdict"):
+  role==="safety"?(["SAFE","UNSAFE"].includes(result)?result:"invalid-verdict"):
+  role==="intent"?(["SAFE","UNSAFE","OFFTOPIC","INTEGRITY"].includes(result)?result:"screened"):"returned";
  return {result,mode:meta.mode};
  };
  async function generate(o,q,plan,e,ctx,trace,reason){
@@ -370,7 +373,7 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
  }
  }
  if(generative&&cmd.action==="answer"&&!feedback.outcome)feedback.outcome={...publicOutcome(feedback),answerAccepted:true,correct:s.lastOutcome.correct};
- state.revision++;state.lastFeedback=clean(feedback);if(generative)state.lastExecution={requestId:ctx.requestId,revision:state.revision,unitsReserved:ctx.reserved,calls:trace.map(({role,model,mode,result,units,durationMs})=>({role,model,mode,result,units,durationMs})),outcome:publicOutcome(feedback)};
+ state.revision++;state.lastFeedback=clean(feedback);if(generative)state.lastExecution={requestId:ctx.requestId,revision:state.revision,unitsReserved:ctx.reserved,calls:trace.map(({role,model,mode,result,dispatched,units,durationMs})=>({role,model,mode,result,dispatched,units,durationMs})),outcome:publicOutcome(feedback)};
  const result=view(state,q,trace,feedback);
  state.receipts[cmd.requestId]={action:cmd.action,actorRole:actor.role,fingerprint:commandDigest,result:clean(result)};
  state.receiptOrder.push(cmd.requestId);
@@ -378,7 +381,7 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
  return {state,result};
  });
  // Audit only non-sensitive routing metadata, not raw prompts or pupil answers.
- try{await audit({version:VERSION,schoolId:ctx.schoolId,requestId:ctx.requestId,action:cmd.action,route:trace.map(({role,model,mode,result,units,durationMs})=>({role,model,mode,result,units,durationMs})),...(generative?{revision:response.revision,unitsReserved:ctx.reserved,outcome:response.execution?.outcome}: {})});}catch{/* audit transport failure must be monitored separately */}
+ try{await audit({version:VERSION,schoolId:ctx.schoolId,requestId:ctx.requestId,action:cmd.action,route:trace.map(({role,model,mode,result,dispatched,units,durationMs})=>({role,model,mode,result,dispatched,units,durationMs})),...(generative?{revision:response.revision,unitsReserved:ctx.reserved,outcome:response.execution?.outcome}: {})});}catch{/* audit transport failure must be monitored separately */}
  return response;
  }
  return {execute};
