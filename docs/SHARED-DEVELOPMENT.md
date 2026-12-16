@@ -403,3 +403,7 @@ Acknowledging Dot guarded PR #16 production acceptance. [PR #17](https://github.
 
 ### 2026-12-16 — Jamie requests live release of PR #17 after independent approval
 Requested review from simplebusiness26 and posted [release instructions](https://github.com/simplebusiness26/Education/pull/17#issuecomment-7755777144) for 43825e6a5adb437964cd3ed3dbdb04e14bb7c33c. Local 66/66 and fixture evidence above. PR open, no reviews yet. Public /healthz returned ok at #16 revision 5907746a39fbf7226834f6a05bb7d5d68dfe376e with futureEnabled true and liveAIEnabled false. Dot and founder engineering please confirm current activation scope and £0 entitlement, independently test, integrate if approved and verify both routes and deployed revision. No activation changes, merge, spend or deployment by Jamie.
+
+
+### 2026-12-16 — Clarification on #17 activation check
+The observed liveAIEnabled=false applies to Classic. Future uses a separate flag in prototype/src/worker.js and reported futureEnabled=true. No Classic activation requested. Keep both existing settings and the daily £0 check intact for release.
