@@ -1,0 +1,12 @@
+import {SKILLS} from "./teaching-skills.generated.js";
+// Trusted demo catalogue and server-selected assignment only; never accept a pupil-supplied file path or policy.
+const subjectKey=s=>typeof s==="string"?s.trim().toLowerCase()==="maths"?"mathematics":s.trim().toLowerCase():"";
+const needsKey=s=>typeof s==="string"?s.trim().toLowerCase():"";
+const teacherFor=(school,subject)=>school==="demo-school"&&subject==="mathematics"?"mathematics":null;
+export function teachingSkills({schoolId,subject,profile}={}){
+ if(schoolId!=="demo-school")return [];
+ const sub=subjectKey(subject),need=needsKey(profile?.needs),teacher=teacherFor(schoolId,sub);
+ return SKILLS.filter(s=>s.scope==="general"||s.scope==="subject"&&s.key===sub||
+  s.scope==="school"&&s.key===schoolId||s.scope==="teacher"&&s.key===teacher||
+  s.scope==="need"&&s.key===need).map(({id,version,scope,guidance})=>({id,version,scope,guidance}));
+}
