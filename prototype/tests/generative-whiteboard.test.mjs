@@ -24,6 +24,9 @@ test("renderer uses text nodes and preserves previous turns/drafts on rejection"
  const literal="<script>alert(1)</script>";const first=renderWhiteboard(host,board([{id:"label",type:"text",x:12,y:30,text:literal}]));
  assert.equal(first.children[0].children[1].children[0].textContent,literal);
  assert.equal(first.children[0].attrs.role,"img");
+ assert.equal(first.children[0].attrs["aria-label"],"A diagram: A line connects two points.");
+ assert.equal(first.children[1].attrs["aria-hidden"],"true");
+ assert.equal(first.children[1].children[1].textContent,"A line connects two points.");
  assert.throws(()=>renderWhiteboard(host,{...board(),version:99}),TypeError);assert.equal(host.children.length,2);
  renderWhiteboard(host,board());assert.equal(host.children.length,3);assert.equal(host.children[0],draft);
 });

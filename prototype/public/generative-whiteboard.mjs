@@ -67,6 +67,9 @@ export function renderWhiteboard(host,input) {
   const figure=doc.createElement("figure"),caption=doc.createElement("figcaption");
   const title=doc.createElement("strong"),desc=doc.createElement("p");
   title.textContent=d.title;desc.textContent=d.description;caption.append(title,desc);
+  // The SVG has the same checked text alternative. Keep the visible caption
+  // without presenting the same title and description twice to assistive tech.
+  caption.setAttribute("aria-hidden","true");
   const svg=doc.createElementNS(NS,"svg");
   const attr=(n,k,v)=>n.setAttribute(k,String(v));
   attr(svg,"viewBox",`0 0 ${d.width} ${d.height}`);
