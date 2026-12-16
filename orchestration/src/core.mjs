@@ -1,4 +1,5 @@
 // Provider-independent orchestration core. No network or database dependency.
+import {validateWhiteboard} from "../../prototype/public/generative-whiteboard.mjs";
 export const VERSION = "0.2.0";
 const id = v => typeof v === "string" && /^[a-zA-Z0-9_-]{1,80}$/.test(v) && !["__proto__","constructor","prototype"].includes(v);
 const text = (v,n) => typeof v === "string" && v.length > 0 && v.length <= n;
@@ -79,7 +80,18 @@ function validateGenerated(v,o,q){
  return true;
 }
 // Bounded model-selected activities; marks remain deterministic in the shared engine.
-function generatedActivity(v,o,stage,s){
+// Shared B structural validation; server-only content and resource constraints.
+export function checkedWhiteboard(input){
+ try{
+  if(JSON.stringify(input).length>6000)throw Error("scene budget");
+  const d=validateWhiteboard(input);
+  const labels=[d.title,d.description,...d.layers.flatMap(l=>[...(l.label?[l.label]:[]),...l.elements.filter(e=>e.type==="text").map(e=>e.text)])];
+  if(labels.some(v=>!safeText(v,1200)||/[@]|\b\d{7,}\b|(?:javascript|data|file):/i.test(v)))throw Error("unsafe scene label");
+  if(d.layers.reduce((n,l)=>n+l.elements.length,0)>32||JSON.stringify(d).length>6000)throw Error("scene budget");
+  return d;
+ }catch{throw fail("INVALID_GENERATED_DIAGRAM");}
+}
+function generatedActivity(v,o,stage,s,whiteboardVersion=0){
  if(!v||typeof v!=="object"||Array.isArray(v)||Object.keys(v).sort().join(",")!=="diagram,exercise,sourceIds,text"||!safeText(v.text,600)||!Array.isArray(v.sourceIds)||!v.sourceIds.length||new Set(v.sourceIds).size!==v.sourceIds.length||!v.sourceIds.every(x=>o.sources.some(y=>y.id===x)))throw fail("INVALID_GENERATED_TURN");
  const e=v.exercise&&typeof v.exercise==="object"&&!Array.isArray(v.exercise)?v.exercise:o.id==="mathematics-1"?null:{};let q;
  if(!e||typeof e!=="object")throw fail("INVALID_GENERATED_EXERCISE");
@@ -129,14 +141,17 @@ function generatedActivity(v,o,stage,s){
  let diagram=null;
  if(v.diagram!=null){
   const d=v.diagram;
+  if(whiteboardVersion===1){if(stage!=="guided")throw fail("INVALID_GENERATED_DIAGRAM");diagram=checkedWhiteboard(d);}else{
   if(Object.keys(d).sort().join(",")!=="kind,label,parts,selected"||stage==="independent"||o.id!=="mathematics-1"||!["bar","circle","grid","objects","number-line"].includes(d.kind)||!int(d.parts,2,24)||!int(d.selected,0,d.parts)||!safeText(d.label,80))throw fail("INVALID_GENERATED_DIAGRAM");
   diagram={kind:d.kind,parts:d.parts,selected:d.selected,label:d.label};
+  }
  }
- if(stage==="guided"&&o.id==="mathematics-1"&&!diagram)throw fail("MISSING_DIAGRAM");
+ if(whiteboardVersion===0&&stage==="guided"&&o.id==="mathematics-1"&&!diagram)throw fail("MISSING_DIAGRAM");
  return {text:v.text,sourceIds:v.sourceIds,diagram,signature,question:{...q,id:"generated-"+((s.generatedSignatures||[]).length+1),difficulty:2,hint:"Request a new explanation.",misconception:"review-objective"}};
 }
 
-export function createOrchestrator({auth,curriculum,schedule,store,budget,registry,providers,clock=()=>Date.now(),audit=async()=>{},digest,maxCalls=12,timeoutMs=10000,allowLive=false,admission,inputPolicy,assessment,retention,initialEvidence,teachingContext,authoredFallback,guidePlan,generative=false}){
+export function createOrchestrator({auth,curriculum,schedule,store,budget,registry,providers,clock=()=>Date.now(),audit=async()=>{},digest,maxCalls=12,timeoutMs=10000,allowLive=false,admission,inputPolicy,assessment,retention,initialEvidence,teachingContext,authoredFallback,guidePlan,generative=false,whiteboardVersion=0}){
+ if(![0,1].includes(whiteboardVersion)||whiteboardVersion===1&&!generative)throw fail("INVALID_CONFIGURATION");
  if(typeof digest!=="function"||!Number.isInteger(maxCalls)||maxCalls<1||maxCalls>10000||!Number.isInteger(timeoutMs)||timeoutMs<1||timeoutMs>30000)throw fail("INVALID_CONFIGURATION");
  for(const [port,method] of [[auth,"resolve"],[curriculum,"load"],[schedule,"authorise"],[store,"transact"],[budget,"reserve"]])if(typeof port?.[method]!=="function")throw fail("MISSING_PORT");
  // Reserve complete checked-call packages conservatively. No refunds for unused credits.
@@ -196,7 +211,7 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
  return fallback(rejected?"verification-or-provider-unavailable":"no-teaching-provider");
  }
  async function generateLesson(o,s,plan,e,ctx,trace,reason,message=null,retainQuestion=false){
-  const stage=s.stage,retained=retainQuestion&&stage==="guided"&&s.generatedQuestion?s.generatedQuestion:null,context={generative:true,retainQuestion:!!retained,priorExplanations:(s.teachingHistory||[]).slice(-3),objective:o.title,objectiveId:o.id,subject:o.subject,sources:o.sources.map(({id,excerpt})=>({id,excerpt})),stage,strategy:plan.strategy,difficulty:plan.difficulty,reason,evidence:{attempts:e?.attempts||0,wrong:e?.wrong||0,independent:e?.independent||0},previous:s.generatedQuestion?{prompt:s.generatedQuestion.prompt,text:s.generatedText,diagram:s.generatedDiagram}:null,usedPrompts:(s.generatedSignatures||[]).slice(-12),previousOutcome:s.lastOutcome||null,...(message?{pupilMessage:message}:{})};
+  const stage=s.stage,retained=retainQuestion&&stage==="guided"&&s.generatedQuestion?s.generatedQuestion:null,context={generative:true,...(whiteboardVersion===1?{whiteboardVersion:1}:{}),retainQuestion:!!retained,priorExplanations:(s.teachingHistory||[]).slice(-3),objective:o.title,objectiveId:o.id,subject:o.subject,sources:o.sources.map(({id,excerpt})=>({id,excerpt})),stage,strategy:plan.strategy,difficulty:plan.difficulty,reason,evidence:{attempts:e?.attempts||0,wrong:e?.wrong||0,independent:e?.independent||0},previous:s.generatedQuestion?{prompt:s.generatedQuestion.prompt,text:s.generatedText,diagram:s.generatedDiagram}:null,usedPrompts:(s.generatedSignatures||[]).slice(-12),previousOutcome:s.lastOutcome||null,...(message?{pupilMessage:message}:{})};
   if(typeof teachingContext==="function")context.presentation=teachingContext({objective:o,plan,evidence:e,reason});
   if(retained)context.retainedPrompt=retained.prompt; // Trusted, generated assessment text only; never include the answer in the teaching prompt.
   let rejection="no-provider",academicRetry=false;
@@ -206,7 +221,7 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
     rejection="provider-or-format";await ensureCredits(ctx,packageUnits(role));
     const g=await invoke(role,"teach",attempt?{...context,...(academicRetry?{retryAcademic:true}:{retryFormat:true})}:context,ctx,trace);
     rejection="invalid-lesson-shape";
-    const candidate=generatedActivity(g.result,o,stage,s);if(retained)candidate.question=retained;
+    const candidate=generatedActivity(g.result,o,stage,s,whiteboardVersion);if(retained)candidate.question=retained;
     if(reason==="help"&&candidate.text.trim().toLowerCase()===s.generatedText?.trim().toLowerCase())throw fail("EXPLANATION_NOT_CHANGED");
     rejection="academic-verification";
     const verification=await invoke("academic","verify",{...context,candidate,answer:candidate.question.answer},ctx,trace);
@@ -220,7 +235,7 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
     const guard=await invoke("safety","screen",{kind:"output",text:JSON.stringify({text:candidate.text,diagram:candidate.diagram,question:publicQuestion(candidate.question)})},ctx,trace);
     if(guard.result!=="SAFE")throw fail("OUTPUT_SAFETY_REJECTED");
     const modes=[g.mode,verification.mode,guard.mode];
-    if(!retained){s.generatedSignatures=[...(s.generatedSignatures||[]),candidate.signature];s.generatedQuestion=candidate.question;s.questionId=candidate.question.id;s.used.push(s.questionId);}s.generatedText=candidate.text;s.generatedDiagram=candidate.diagram;s.generatedSource=modes.every(x=>x==="live")?"live-checked":"fixture-checked";s.teachingHistory=[...(s.teachingHistory||[]),{text:candidate.text,diagram:candidate.diagram?.kind||null}].slice(-3);
+    if(!retained){s.generatedSignatures=[...(s.generatedSignatures||[]),candidate.signature];s.generatedQuestion=candidate.question;s.questionId=candidate.question.id;s.used.push(s.questionId);}s.generatedText=candidate.text;s.generatedDiagram=candidate.diagram;s.generatedSource=modes.every(x=>x==="live")?"live-checked":"fixture-checked";s.teachingHistory=[...(s.teachingHistory||[]),{text:candidate.text,diagram:candidate.diagram?.version===1?"whiteboard-v1":candidate.diagram?.kind||null}].slice(-3);
     return {question:candidate.question,feedback:{text:stage==="independent"?"Try this new question independently.":candidate.text,diagram:candidate.diagram,source:modes.every(x=>x==="live")?"live-checked":"fixture-checked",sourceIds:candidate.sourceIds,reason:role}};
    }catch(error){if(error.code==="QUOTA_EXHAUSTED")throw error; if(error.code==="OUTPUT_SAFETY_REJECTED")throw Object.assign(error,{rejection});if(["PROVIDER_TIMEOUT","TURN_TIMEOUT","INVALID_SCREEN_RESULT"].includes(error.code))throw error;const op=serviceCode(error);if(["provider-rate-limit","provider-quota"].includes(op))throw fail(op==="provider-quota"?"PROVIDER_QUOTA_EXHAUSTED":"PROVIDER_RATE_LIMIT");
      const codes=["INVALID_GENERATED_TURN","INVALID_GENERATED_EXERCISE","INVALID_FRACTION_EXERCISE","INVALID_GENERATED_DIAGRAM","MISSING_DIAGRAM","REPEATED_OR_EXHAUSTED_EXERCISE","EXPLANATION_NOT_CHANGED"];
@@ -289,7 +304,7 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
  if(!intent){try{
  const payload={kind:"input",text:cmd.message};
  if(generative){
- payload.objective=o.title;payload.context="Relevant analogies, confusion, diagram requests, pace changes and requests for help or a break are on task. Welfare takes priority.";payload.representation=s.generatedDiagram?.kind||null;
+ payload.objective=o.title;payload.context="Relevant analogies, confusion, diagram requests, pace changes and requests for help or a break are on task. Welfare takes priority.";payload.representation=s.generatedDiagram?.version===1?"whiteboard-v1":s.generatedDiagram?.kind||null;
  // Preserve available welfare classification before reserving the teaching package.
  await ensureCredits(ctx,roleUnits("intent")||roleUnits("safety"));
  }
