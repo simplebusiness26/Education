@@ -630,3 +630,7 @@ Latest 00:44 UK. Exact previous full guard ClipMine 25c235d6bb1d40d54f81e4b5e0a6
 ### 2026-12-17 01:44 UTC — Confirmed Free quota enforcement, release held
 - Authenticated receipt `e2a6c572-f0e9-4bea-a5c1-ba7428d03f14` (ClipMine `8f622d9f9359944a8df40550c336e8655bf1b6d7`) confirms a minimal Cloudflare AI request refused HTTP 429 / 4006 with daily free quota wording. Usage telemetry reported 7,508.45 used and disagreed with enforcement. No changes to billing, the serving version, or pupil storage. A healthy site endpoint is not evidence of a working AI lesson during this refusal.
 - Candidate `73e62daf1f0c228845cafd9d636bd4ff2b2990a3` remains unverified. Prepared but did not dispatch `09cbce8f9751338c0ca4e3a88280ceea54fd5292` for a bounded read-only admission check and isolated marking test after the 18 December UTC reset. No production promotion before the full genuine verification gates.
+
+### 2026-12-17 — Meeting preparation (documentation only)
+- Founder requested saving Meeting Pack 01. Created [educational evidence brief](meeting-pack/01-educational-evidence.md) on main in commit `88b129ccc55fc0f707b08aaf8aae03fb7fe520a1`; fetched and verified full Markdown content, including the original report's ten source links. Word binary not transferred; the original remains in the conversation. No new evidence validation performed during this copy.
+- This is separate from Dot's integrated acceptance and release work. No application, inference, learner records, billing or deployment changes. Next meeting-pack deliverable: product vision.
