@@ -5,7 +5,7 @@ Review date: 17 December 2026. Draft for legal, safeguarding and school review. 
 | ID | Instrument / reference | Primary source | Verification or scope note |
 |---|---|---|---|
 | S01 | DfE generative AI product safety standards (19 January 2026), all 13 headings | [Official source](https://www.gov.uk/government/publications/generative-ai-product-safety-standards/generative-ai-product-safety-standards) | Reviewed substantive HTML sections; non-statutory supplier standard, adopted as internal gate. |
-| S02 | Keeping children safe in education 2026, Parts 1–3, 5 and Annex C; publication and update notes | [Official source](https://www.gov.uk/government/publications/keeping-children-safe-in-education--2) | Publication verified; November amendments include paragraph 142 filtering. Full paragraph-level school-specific legal review remains. |
+| S02 | Keeping children safe in education 2026, Parts 1–5 and Annex B; publication and update notes | [Official source](https://www.gov.uk/government/publications/keeping-children-safe-in-education--2) | Publication verified (November 2026 update relates to paras 406–407). Current PDF text checked for paras 57–75, 127–131, 147–149, 153–157, 173–179, 368–373, 515–520 and Annex B. PDF screenshot retrieval failed; extracted official text was available. Full school-specific review remains. |
 | S03 | Education Act 2002, s175 and Part 6 | [Official source](https://www.legislation.gov.uk/ukpga/2002/32/contents) | Current statutory text indexed; maintained-school duties. |
 | S04 | Children Act 2004, ss11, 16E, 16LA–16LB; Children’s Wellbeing and Schools Act 2026 s4 | [Official source](https://www.legislation.gov.uk/ukpga/2004/31) | Current s16LA reviewed via indexed text. |
 | S05 | Information sharing to safeguard children and young people; statutory duty effective 30 September 2026 | [Official source](https://www.gov.uk/government/publications/information-sharing-to-safeguard-children-and-young-people) | Verified publication. |
@@ -67,7 +67,6 @@ Review date: 17 December 2026. Draft for legal, safeguarding and school review. 
 | S61 | Privacy and Electronic Communications Regulations 2003 reg 6 | [Official source](https://www.legislation.gov.uk/uksi/2003/2426/regulation/6) | Statutory reference; read as amended alongside S15. |
 | S62 | DfE Academy and maintained school governance | [Official source](https://www.gov.uk/government/publications/maintained-schools-governance-guide/maintained-schools-governance-guide) | Verified publication; school governance differs by type. |
 | S63 | Cyber Essentials scheme | [Official source](https://www.ncsc.gov.uk/cyberessentials/overview) | Official reference for future due diligence, not certification proof. |
-
 | S64 | ICO Children's Code, 15 individual standards | [Official source](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/childrens-information/childrens-code-guidance-and-resources/age-appropriate-design-a-code-of-practice-for-online-services/code-standards/) | Verified official code summary; statutory code if in scope, otherwise proposed design benchmark. |
 | S65 | DfE generative AI in education policy paper | [Official source](https://www.gov.uk/government/publications/generative-artificial-intelligence-in-education/generative-artificial-intelligence-ai-in-education) | Verified government publication. |
 | S66 | DfE EdTech Evidence Board pilot findings | [Official source](https://www.gov.uk/government/publications/edtech-evidence-board-pilot-findings-from-phases-1-and-2) | Verified 24 September 2026 publication. |
@@ -75,6 +74,8 @@ Review date: 17 December 2026. Draft for legal, safeguarding and school review. 
 | S68 | ICO AI accountability and governance guidance | [Official source](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/artificial-intelligence/guidance-on-ai-and-data-protection/what-are-the-accountability-and-governance-implications-of-ai) | Verified AI-specific governance guidance. |
 | S69 | Information Commission transition, 30 September 2026 | [Official source](https://ico.org.uk/about-the-ico/media-centre/news-and-blogs/2026/09/ico-welcomes-transition-to-new-information-commission-and-marks-new-chapter-with-manchester-head-office-opening) | Verified regulator announcement. |
 | S70 | Crime and Policing Act 2026 s85 and commencement notes | [Official source](https://www.legislation.gov.uk/ukpga/2026/20/2026-12-07) | Official indexed text confirms s85 not in force at Royal Assent; subsequent commencement not established here. Counsel must check latest commencement. |
+| S71 | West Sussex Ordinarily Available Inclusive Practice guide | [Official source](https://www.westsussex.gov.uk/tools-for-schools/oaip/about-oaip/) | Verified local inclusion guidance. |
+| S72 | KCSIE 2026 current full text, updated November 2026 | [Official PDF](https://assets.publishing.service.gov.uk/media/6afb3830ba92e447920a6559/Keeping_children_safe_in_education_2026.pdf) | Selected paragraph text checked; screenshot request failed, so no visual page inspection claim. |
 
 ## Revalidation protocol
 
