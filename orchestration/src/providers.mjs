@@ -91,7 +91,8 @@ function teachingContract(c){
 function autonomousWire(c){
  const id=c.sources?.[0]?.id||"supplied-source";
  const text="Write your checked teaching explanation here.";
- const exercise=c.retainQuestion?null:c.stage==="independent"?{kind:"choice",prompt:"New question on the objective?",options:["First option","Second option"],answer:"First option"}:null;
+ const integerCheck=c.stage==="independent"&&c.objectiveId==="mathematics-2";
+ const exercise=c.retainQuestion?null:c.stage==="independent"?(integerCheck?{kind:"calculation",expression:["+",-4,6]}:{kind:"choice",prompt:"New conceptual question on the objective?",options:["First verbal option","Second verbal option"],answer:"First verbal option"}):null;
  const diagram=c.stage==="independent"?null:{format:"c1",width:360,height:180,title:"Replace with title",description:"Explain the actual relationships shown.",marks:[["rect",24,30,80,48],["text",24,115,"Relevant label"]]};
  const result={text,sourceIds:[id],diagram,exercise,activity:null};
  const message=typeof c.pupilMessage==="string"?c.pupilMessage:"";
@@ -108,7 +109,8 @@ function autonomousWire(c){
 
  return " WIRE FORMAT: output exactly one valid JSON object, including every top-level key and null values. Example of shape only: "+JSON.stringify(result)+
   " Write your own content: never copy example words or unrelated geometry. Use ASCII JSON quotes, with no Markdown or LaTeX. Use a short scene, unique IDs and only documented fields. A simple scene with a few meaningful labels is enough; no visual is required for independent assessment."+
-  (c.retainQuestion?" Keep both exercise and activity null. Teach a different example and leave the old question unanswered.":c.stage==="independent"?" Keep both diagram and activity null and give no hint. For symbolic arithmetic use the calculation expression form, never a model-keyed numeric choice.":" For a guided visual, use a scene OR a fully specified investigation, not both. A small scene is preferable to a complex invalid investigation. Leave unused fields null.")+
+  (c.retainQuestion?" Keep both exercise and activity null. Teach a different example and leave the old question unanswered.":c.stage==="independent"?" Keep both diagram and activity null. The text may only invite the pupil to answer; no hint, worked example, or copy of the correct option. For any choice, use a conceptual wording and short options that do not all start with numerals. For symbolic arithmetic use only the calculation expression form, never a model-keyed numeric choice.":" For a guided visual, use a scene OR a fully specified investigation, not both. A small scene is preferable to a complex invalid investigation. Leave unused fields null.")+
+  (integerCheck?" For this independent integer objective return a fresh calculation exercise with a binary prefix array like the example, with different operands and an exact integer result. Do not include prompt, options or answer inside exercise: the server derives all three. Do not repeat the prior question.":"")+
   (c.stage==="guided"&&c.subject==="History"&&visual?" For a timeline, label chronological direction, put labels in increasing order on the axis, and state if spacing is not to scale. If sources do not name relevant events and dates, give a clearly hypothetical practice example and do not assert invented historical facts. Use different dates from any retained task, and keep its answer private.":"")+
   intent+(c.retryFormat?" Prior output failed validation; return complete small JSON with all keys and exact value types. Prefer its simplest valid representation. Keep the requested visual if appropriate. Keep output below 1500 tokens.":"");
 }
