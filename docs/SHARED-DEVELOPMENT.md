@@ -634,3 +634,9 @@ Latest 00:44 UK. Exact previous full guard ClipMine 25c235d6bb1d40d54f81e4b5e0a6
 ### 2026-12-17 — Meeting preparation (documentation only)
 - Founder requested saving Meeting Pack 01. Created [educational evidence brief](meeting-pack/01-educational-evidence.md) on main in commit `88b129ccc55fc0f707b08aaf8aae03fb7fe520a1`; fetched and verified full Markdown content, including the original report's ten source links. Word binary not transferred; the original remains in the conversation. No new evidence validation performed during this copy.
 - This is separate from Dot's integrated acceptance and release work. No application, inference, learner records, billing or deployment changes. Next meeting-pack deliverable: product vision.
+
+### 17 December 2026, 21:19–21:21 UTC — Hosted marking passed on explicit retry
+
+- Craig requested one fresh attempt. ClipMine `14952d75f6b627d8564d392713de45c12177995c`, Cloudflare Workers Builds `154679564743`, authenticated Render `322bd355-d270-4cec-abc0-7217524c1c8f`: Workers Free, Analytics 7,508.45 neurons used at preflight, actual GPT-OSS 20B admission HTTP 200. The earlier 429/4006 did not recur in this test.
+- Exact Education candidate `73e62daf1f0c228845cafd9d636bd4ff2b2990a3` passed checked guided practice, correct marking, pending-state reopen, a distinct checked independent calculation, and exactly one saved independent result with synthetic data. The isolated check did not change the live app or production learning records.
+- Guarded production check dispatched once on ClipMine `e52a35e7fefab80e769ea31e62564c7867a0bf1d`. Admission before upload, marking first, then all existing subjects, science persistence, teaching trace, Classic, teacher and welfare gates. Full release remains unverified pending the authenticated receipt and independent live browser check.
