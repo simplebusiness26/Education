@@ -136,3 +136,13 @@ test("V2 independent fraction concepts request JSON and a server-marked exercise
  assert.equal(result.question.answer,6);
  assert.match(result.question.prompt,/2\/7 = \?\/21/);
 });
+
+test("targeted V2 fractions and diagrams have no contradictory legacy wire examples",async()=>{
+ const m=await readPrompt({lessonPlan:{focus:"concept"},objectiveId:"mathematics-1",stage:"independent"});
+ assert.match(m.prompt,/no other exercise shape is valid for this call/);
+ assert.doesNotMatch(m.prompt,/Independent requires a new choice|Guided investigation|Scene \(c1\): exact keys/);
+ const v=await readPrompt({lessonPlan:{focus:"concept"},subject:"Science",pupilMessage:"Could you show a labelled diagram?",retainQuestion:true});
+ assert.match(v.prompt,/diagram object has exactly version and panels/);
+ assert.doesNotMatch(v.prompt,/Scene \(c1\): exact keys|Guided investigation:/);
+ assert.equal(v.example.diagram.version,2);
+});
