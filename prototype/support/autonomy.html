@@ -5,7 +5,7 @@ const f=document.querySelector("iframe"),doc=()=>f.contentDocument;
 const el=id=>doc().getElementById(id),button=name=>[...doc().querySelectorAll("button")].find(b=>b.textContent===name&&b.offsetWidth);
 let step="";
 async function wait(fn,label){
- step=label;
+ step=label;document.title="Testing "+f.width+" "+label;
  for(let i=0;i<150;i++){if(fn())return;await new Promise(r=>setTimeout(r,20))}
  throw Error(label);
 }
@@ -55,7 +55,22 @@ try{
   if(slider().value!=="3"||!doc().querySelector("#conversation figure"))throw Error("Lost work on alternate");
   await click("Submit");await wait(()=>el("assessment").innerText.includes("Calculate"),"independent");
   if(slider())throw Error("Guided control still active");
-  await send("16");await wait(()=>el("futureStatus").innerText.includes("complete"),"complete");
+  await send("16");
+  await wait(()=>doc().querySelector("#assessment textarea"),"method");
+  doc().querySelector("#assessment textarea").value="4 * 5 = 20";await send("20");
+  await wait(()=>button("Submit my summary"),"summary");
+  doc().querySelector("#assessment textarea").value="Each step is the same distance so multiply the number of steps by its length.";
+  await click("Submit my summary");
+  await wait(()=>doc().querySelector("#assessment a"),"human review");
+  await go("/support.html");await wait(()=>el("pupil")?.options.length===4,"pupils");
+  el("pupil").value=name.toLowerCase();await click("Open demo teacher view");
+  await wait(()=>button("Evidence meets criterion"),"teacher");
+  await click("Evidence meets criterion");
+  await wait(()=>el("panels").innerText.includes("Shown · Describe why"),"reviewed");
+  await click("Invite carer");await wait(()=>button("Try this invitation"),"invite");
+  await click("Try this invitation");await wait(()=>button("Record observation"),"carer");
+  check();
+  await select(name);await wait(()=>el("futureStatus").innerText.includes("complete"),"complete");
   check();
  }
  document.title="PASS autonomous synthetic journeys";

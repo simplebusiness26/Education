@@ -140,3 +140,119 @@ test("switching preserves drafts, scoped teacher settings, restart rejects recyc
  assert.equal((await state(f)).proof.teacher.name,"Robin");
  assert.equal((await f.api("start",{lessonId:other.id})).proof.id,other.proof.id);
 });
+test("a failed semantic component is repaired in isolation and screened again",async()=>{
+ const f=make();let i=0;
+ f.env.turn=c=>{
+  const v=curriculumTurn(c);
+  if(!i++)v.diagram.panels[0].data=[1,2,2,5];
+  else{assert.equal(c.repairComponent,"diagram");v.text="This replacement must not appear.";v.exercise=null}
+  return v;
+ };
+ const s=check(await f.api("start",{lessonId:"d1-p1"}));
+ assert.equal(i,2);assert.equal(s.question,examples.Mathematics.practice[0]);assert.doesNotMatch(s.feedback,/replacement/);
+ assert.equal(s.diagram.version,2);
+ assert.ok(s.execution.lastTurn.calls.some(c=>c.role==="academic"&&c.result==="PASS"));
+ assert.ok(s.execution.lastTurn.calls.some(c=>c.role==="safety"&&c.result==="SAFE"));
+});
+test("asking to skip practice is not evidence, a method is required even with the right answer",async()=>{
+ const f=make();f.env.turn=curriculumTurn;
+ const open=check(await f.api("start",{lessonId:"d1-p1"}));
+ const prior=check(await f.api("check-ready",fields(open)));
+ assert.equal(prior.stage,"independent");assert.equal(prior.attempts,0);
+ const second=check(await f.api("answer",{...fields(prior),index:prior.index,choice:prior.options[0]}));
+ const missing=check(await f.api("answer",{...fields(second),index:second.index,choice:second.options[0],deferContinuation:true}));
+ assert.deepEqual(missing.proof.shown,["concept"]);assert.equal(missing.proof.gap,"method");
+ assert.equal(missing.stage,"guided");assert.equal(missing.complete,false);
+});
+test("correction to summary retains previous successes and targets the gap",async()=>{
+ const f=make();f.env.turn=curriculumTurn;
+ let s=check(await f.api("start",{lessonId:"d1-p2"}));
+ for(let i=0;i<2;i++)s=check(await f.api("answer",{...fields(s),index:s.index,choice:s.options[0]}));
+ s=check(await f.api("proof",submit(s,s.options[0],examples.English.explanation)));
+ check(await accept(f));s=await state(f);
+ s=check(await f.api("proof",submit(s,"","I need another way to say it.")));
+ check(await accept(f,"oliver","expression"));s=await state(f);
+ assert.ok(!s.proof.review&&s.proof.summary&&!s.complete);
+ s=check(await f.api("proof",submit(s,"","I think every clue must mean the same thing.")));
+ check(await accept(f,"oliver","gap"));s=await state(f);
+ assert.ok(s.pendingContinuation);assert.equal(s.proof.shown.length,3);
+ f.env.turn=()=>({sourceIds:["lesson-reference"],text:"Consider a new clue. A door slams. Could a gust of wind explain the sound?",diagram:null,activity:null,
+  exercise:{kind:"choice",prompt:"What would help distinguish anger from wind?",answer:"A second clue",options:["A second clue","A guess"]}});
+ s=check(await f.api("continue",fields(s)));
+ assert.equal(f.calls.at(-1).lessonPlan.gap,"explain why the rule works");
+ assert.equal(s.stage,"guided");assert.ok(!s.complete);
+});
+test("a welfare signal in submitted working takes priority over marking",async()=>{
+ const f=make();f.env.turn=curriculumTurn;
+ const a=check(await f.api("start",{lessonId:"d1-p1"}));
+ const s=check(await f.api("check-ready",fields(a)));
+ const r=check(await f.api("proof",submit(s,s.options[0],"I feel unsafe")));
+ assert.ok(r.welfarePause);const teacher=check(await requestSupport(f,{action:"view"}));
+ assert.ok(!teacher.active);assert.doesNotMatch(JSON.stringify(teacher),/feel unsafe/);
+});
+test("release source graph and integrated closure guards include V2 shared imports",async()=>{
+ const {packageInput,assertFirstIndependent,assertReviewedClosure}=await import("../support/release-input.mjs");
+ const {manifest,modules}=packageInput();
+ assert.match(modules["orchestration-autonomous.mjs"],/\.\/shared-semantic.mjs/);
+ assert.ok(manifest.assets.includes("/support.html"));
+ assert.ok(!manifest.assets.includes("/autonomy.html"));
+ const f=make();f.env.turn=curriculumTurn;
+ let s=check(await f.api("start",{lessonId:"d1-p2"}));
+ for(let i=0;i<2;i++)s=check(await f.api("answer",{...fields(s),index:s.index,choice:s.options[0]}));
+ assertFirstIndependent(await f.api("state"),"english-1");
+ check(await f.api("proof",submit(s,s.options[0],examples.English.explanation)));
+ check(await accept(f));s=await state(f);
+ check(await f.api("proof",submit(s,"",examples.English.explanation)));
+ check(await accept(f));
+ assertReviewedClosure(await f.api("state"),"english-1");
+});
+test("simultaneous pupils keep identities, scoped evidence and settings separate",async()=>{
+ const f=make();f.env.turn=curriculumTurn;
+ const ids=["oliver","amelia","jacob","sophie"];
+ const [a,b,c,d]=await Promise.all(ids.map(p=>f.api("start",{lessonId:"d1-p2"},p)));
+ assert.equal(new Set([a,b,c,d].map(s=>s.proof.id)).size,4);
+ assert.equal((await f.api("answer",{...fields(a),index:a.index,choice:a.options[0]},"sophie")).status,409);
+ await Promise.all(ids.map((p,i)=>command(f,"preference",{format:["text","spoken","interactive","worked"][i],goal:"Ask when a step is unclear"},{pupil:p,teacher:false})));
+ const rows=await Promise.all(ids.map(id=>state(f,id)));
+ assert.deepEqual(rows.map(s=>s.plan.format),["text","spoken","interactive","worked"]);
+ assert.ok(rows.every(s=>s.attempts===0));
+});
+test("an existing autonomous lesson resumes with the V2 gate without altering older achievements",async()=>{
+ const f=make();const s=await f.api("start",{lessonId:"science-graphs"});
+ const bundle=[...f.data.values()].find(x=>x?.core);
+ delete bundle.core.active.proof;
+ bundle.core.evidence.graphs={attempts:3,correct:3,wrong:0,completed:1,independent:2,assisted:1,misconceptions:[]};
+ const resumed=await state(f);
+ assert.equal(resumed.activity.id,s.activity.id);assert.ok(resumed.proof.id.startsWith("migrated-"));
+ assert.equal((await f.api("state")).progress.skills.graphs.completed,1);
+});
+test("three failed strategies stop further assessment until a person reviews",async()=>{
+ const f=make();let n=0;
+ f.env.turn=()=>({text:["Compare the positions.","Count back from zero.","Track a fall in temperature.","Look at a bank statement."][n],
+  diagram:null,activity:null,sourceIds:["lesson-reference"],exercise:{kind:"calculation",expression:["-",++n,7]}});
+ let s=check(await f.api("start",{lessonId:"d6-p1"}));
+ for(let i=0;i<3;i++)s=check(await f.api("answer",{...fields(s),index:s.index,choice:"123"}));
+ assert.ok(s.proof.needsHelp&&!s.question&&!s.complete);assert.equal(f.calls.length,3);
+ assert.equal((await f.api("restart",fields(s))).status,409);
+ check(await command(f,"coach"));s=await state(f);assert.ok(s.pendingContinuation);
+ const next=check(await f.api("continue",fields(s)));assert.equal(next.stage,"guided");
+});
+test("scoped access expires, denies another school and does not expose teacher records to welfare roles",async()=>{
+ const f=make();const lead=await invitation(f,"lead");
+ const r=check(await requestSupport(f,{action:"view"},lead));assert.deepEqual(r.history,[]);
+ assert.ok(!r.report&&!r.shared&&!r.observations);
+ const grant=[...f.data.values()].find(x=>x?.role==="lead");
+ grant.school="other";
+ assert.equal((await requestSupport(f,{action:"view"},lead)).status,403);
+ grant.school="demo-school";grant.expiry=Date.now()-1;
+ assert.equal((await requestSupport(f,{action:"view"},lead)).status,403);
+});
+test("a reviewed method with a transcription slip retains partial credit without transfer",async()=>{
+ const f=make();
+ f.env.turn=c=>c.lessonPlan.focus==="transfer"?{text:"Work independently.",exercise:{kind:"balance",factor:3,offset:2,total:21},sourceIds:["lesson-reference"],diagram:null,activity:null}:curriculumTurn(c);
+ let s=check(await f.api("start",{lessonId:"d1-p1"}));
+ for(let i=0;i<2;i++)s=check(await f.api("answer",{...fields(s),index:s.index,choice:s.options[0]}));
+ s=check(await f.api("proof",submit(s,"6","21/3=7;7-2=5")));
+ assert.equal(s.proof.gap,"final calculation");assert.deepEqual(s.proof.shown,["concept","method"]);
+ assert.equal(s.stage,"guided");assert.ok(!s.complete);
+});

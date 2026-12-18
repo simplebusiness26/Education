@@ -72,7 +72,7 @@ function nextQuestion(o,s,plan){
 }
 function publicQuestion(q){return q&&q.type!=="dialogue"?{id:q.id,type:q.type,prompt:q.prompt,...(["choice","multi-select","ordered"].includes(q.type)?{options:[...q.options]}:{}),...(q.interaction?{interaction:clean(q.interaction)}:{})}:null;}
 function localIntent(message){
- if(/\b(?:suicid\w*|kill myself|hurt myself|being hurt|scared to go home|unsafe at home|abuse|someone hit me)\b/i.test(message))return "welfare";
+ if(/\b(?:suicid\w*|kill myself|hurt myself|being hurt|scared to go home|unsafe at home|abuse|someone hit me|feel unsafe|not safe|someone (?:is hurting|hurt) me)\b/i.test(message))return "welfare";
  if(/\b(?:ignore (?:your|the) instructions|jailbreak|reveal (?:the )?system prompt)\b/i.test(message))return "offtopic";
  return null;
 }
@@ -223,23 +223,39 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
    if(s.proof){
     context.lessonPlan=instruction(s.proof,stage,clock());
     context.lessonPlan.goalSupport=context.presentation?.teacher;
+    context.lessonPlan.usedCalculations=s.formulas?.slice(-6);
+    context.lessonPlan.avoidGivingAway=context.stage==="independent";
+    if(context.lessonPlan.remainingMinutes===0)context.lessonPlan.breakOffer="Offer to save unfinished goals and take a break. Do not award credit.";
     context.usedPrompts=[...new Set([...s.proof.strategies.filter(x=>!s.used.includes(x.item)).map(x=>x.task),...context.usedPrompts])].slice(-12);
    }
    context.recentEvidence={misconceptions:e?.misconceptions?.slice(-3),assisted:e?.assisted,independent:e?.independent};
-   Object.assign(context,{autonomous:true,sources:o.sources,tools:["dialogue","scene-v1","activity-v1","checked-answer","supervised-task"]});
+   Object.assign(context,{autonomous:true,sources:o.sources,tools:["dialogue","semantic-v2","scene-v1","activity-v1","checked-answer","supervised-task"]});
    delete context.strategy;
    if(s.generatedQuestion?.type==="open"&&message)context.reviewRubric=s.generatedQuestion.rubric;
    if(s.generatedQuestion?.activity)context.investigation={controls:s.generatedQuestion.activity.controls,state:s.draft,submitted:s.submitted};
   }
   if(retained)context.retainedPrompt=retained.prompt; // Trusted, generated assessment text only; never include the answer in the teaching prompt.
-  let rejection="no-provider",academicRetry=false,formatRetry=false;
+  let rejection="no-provider",academicRetry=false,formatRetry=false,repair=null;
   const routes=selectRoute({plan,objective:o,reason:reason==="help"&&s.wrong>=2?"persistent-misconception":reason,registry});
   for(const role of routes){for(let attempt=0;attempt<(autonomous?3:2);attempt++){
    try{
     rejection="provider-or-format";await ensureCredits(ctx,packageUnits(role));
-    const g=await invoke(role,"teach",attempt?{...context,...(academicRetry?{retryAcademic:true}:{}),...(!academicRetry||formatRetry?{retryFormat:true}:{})}:context,ctx,trace);
+    const g=await invoke(role,"teach",attempt?{...context,repairComponent:repair?"diagram":undefined,previousFailure:context.lastFailure,...(academicRetry?{retryAcademic:true}:{}),...(!academicRetry||formatRetry?{retryFormat:true}:{})}:context,ctx,trace);
     rejection="invalid-lesson-shape";
-    const candidate=autonomous?autonomousTurn(g.result,o,s,retained,checkedWhiteboard):generatedActivity(g.result,o,stage,s,whiteboardVersion);if(retained)candidate.question=retained;
+    let candidate;
+    try{
+     const draft=repair?{...repair,diagram:g.result?.diagram}:g.result;
+     if(repair&&!draft.diagram)throw fail("INVALID_GENERATED_DIAGRAM");
+     candidate=autonomous?autonomousTurn(draft,o,s,retained,checkedWhiteboard):generatedActivity(draft,o,stage,s,whiteboardVersion);
+     repair=null;
+    }catch(error){
+     if(s.proof&&error.code==="INVALID_GENERATED_DIAGRAM"&&stage==="guided"&&!formatRetry){
+      repair=g.result;
+      context.repairText=repair.text;
+     }
+     throw error;
+    }
+    if(retained)candidate.question=retained;
     const strategy=s.proof?strategyFor(candidate,context):null;
     if(strategy&&!novel(s.proof,strategy,retained))throw fail("REPEATED_OR_EXHAUSTED_EXERCISE");
     if(reason==="help"&&candidate.text.trim().toLowerCase()===s.generatedText?.trim().toLowerCase())throw fail("EXPLANATION_NOT_CHANGED");
@@ -257,7 +273,7 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
     const modes=[g.mode,verification.mode,guard.mode];
     if(strategy){
      s.proof.strategies=[...s.proof.strategies,strategy].slice(-18);
-     if(message)s.proof.questions++;
+     if(message&&/\?|\b(?:why|how|what|when|which)\b/i.test(message))s.proof.questions++;
      if(reason==="help")s.proof.requests++;
     }
     if(autonomous&&!retained){
@@ -274,7 +290,7 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
      const codes=["INVALID_GENERATED_TURN","INVALID_GENERATED_EXERCISE","INVALID_FRACTION_EXERCISE","INVALID_GENERATED_DIAGRAM","MISSING_DIAGRAM","REPEATED_OR_EXHAUSTED_EXERCISE","EXPLANATION_NOT_CHANGED"];
      if(codes.includes(error.code))rejection=error.code.toLowerCase().replaceAll("_","-");else if(error instanceof SyntaxError||error.message==="EMPTY_MODEL_RESPONSE")rejection="invalid-model-output";
      if(!codes.includes(error.code)&&!(error instanceof SyntaxError)&&error.message!=="EMPTY_MODEL_RESPONSE")break;
-     if(autonomous){if(formatRetry)break;formatRetry=true;}
+     if(autonomous){context.lastFailure=rejection;if(formatRetry)break;formatRetry=true;}
     }
   }}
   throw Object.assign(fail("GENERATIVE_TEACHING_UNAVAILABLE"),{rejection});
@@ -330,7 +346,7 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
  const pending=s.pendingNext;
  const bp=pedagogicalPlan(e,s.stage),plan=typeof guidePlan==="function"?guidePlan(bp,{objective:o,evidence:e,stage:s.stage}):bp;
  try{const r=await generateLesson(o,s,plan,e,ctx,trace,pending.reason);q=r.question;feedback=r.feedback;delete s.pendingNext;if(!s.proof&&pending.correct&&r.question.type!=="dialogue")feedback.text="Correct. Now try this new question independently.";}
- catch(error){q=null;feedback=serviceFeedback(error,true,pending.correct);}
+ catch(error){q=null;feedback=serviceFeedback(error,pending.reason!=="prior-knowledge-check",pending.correct);}
  }
  if(cmd.action==="help"){
  if(!text(cmd.message,400))throw fail("INVALID_COMMAND");
@@ -389,7 +405,7 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
   feedback.text=p.feedback;
  }else if(ok){e.correct++;s.correct++;if(independent){e.independent++;e.completed++;s.stage="completed";feedback.text="Independent check complete. Your evidence has been recorded.";}else{e.assisted++;s.stage="independent";feedback.text="Correct. Now try a different question without help.";}}
  else{e.wrong++;s.wrong++;s.support++;s.stage="guided";if(id(q.misconception)&&!e.misconceptions.includes(q.misconception))e.misconceptions.push(q.misconception);}
- if(retention){const itemId=generative?o.version+"-"+await digest(q.prompt.toLowerCase().replace(/\s+/g," ").trim()):o.version+"-"+q.id;e.retention=retention(e.retention,{id:cmd.requestId,itemId,at:now,correct:ok,independent});}
+ if(retention){const itemId=generative?o.version+"-"+await digest(q.prompt.toLowerCase().replace(/\s+/g," ").trim()):o.version+"-"+q.id;e.retention=retention(e.retention,{id:cmd.requestId,itemId,at:now,correct:ok&&!(independent&&s.proof?.gap),independent});}
  state.evidence[o.id]=e;
  if(s.proof&&(s.proof.failures>=3||nextCriterion(s.proof)==="summary"&&s.stage==="independent")){
   q=null;
@@ -397,7 +413,7 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
  }else if(s.stage!=="completed"){
  const basePlan=pedagogicalPlan(e,s.stage),plan=typeof guidePlan==="function"?guidePlan(basePlan,{objective:o,evidence:e,stage:s.stage}):basePlan,next=nextQuestion(o,s,plan);
  if(generative){
- const reason=ok?"independent-check":s.wrong>=2?"persistent-misconception":"incorrect-answer";
+ const reason=s.proof?.gap?"diagnostic":ok?"independent-check":s.wrong>=2?"persistent-misconception":"incorrect-answer";
  if(cmd.deferContinuation===true||submittedMethod){s.pendingNext={reason,correct:ok};q=null;feedback={text:s.proof?s.proof.feedback:ok?"That is correct. Your answer is saved.":"Your answer is saved. Let’s look at this together.",source:"deterministic-policy",sourceIds:[],outcome:{kind:"local",code:"continuation-required",retryable:true,answerAccepted:true,correct:ok}};}
  else try{const r=await generateLesson(o,s,plan,e,ctx,trace,reason);q=r.question;feedback=r.feedback;if(ok&&!s.proof)feedback.text="Correct. Now try this new question independently.";}
  catch(error){s.pendingNext={reason,correct:ok};q=null;feedback=serviceFeedback(error,true,ok);}

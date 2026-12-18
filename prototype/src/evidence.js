@@ -1,4 +1,4 @@
-import {topics,periods} from "./continuity.js";
+import {topics,periods,graph} from "./continuity.js";
 import {memory,preferences,recordAttempt} from "./learning-memory.js";
 import {teachingSkills} from "./teaching-skills.js";
 import {SKILLS} from "./teaching-skills.generated.js";
@@ -23,8 +23,8 @@ export function teaching(b,t){
   goal:c.agreed?.goal,requestedFormat:c.preference?.format,...(b.supportStyle?.formal?{tone:"formal"}:{})};
 }
 export function quality(b,id){
- 
- return {previous:b.historyV2?.filter(r=>r.objective===id).length||0,
+ const link=graph.links[id];
+ return {prerequisite:link&&!memory(b).ignored.includes(link[0])?{title:topics[link[0]].title,reason:link[1]}:null,previous:b.historyV2?.filter(r=>r.objective===id).length||0,
   strategies:b.restartSeed||[],kind:b.restartSeed?"restart":b.core.evidence[id]?.completed?"revision":"lesson",
   required:b.support?.requirements?.[id]||"any",minutes:b.support?.period||50};
 }
@@ -45,26 +45,36 @@ export function receipt(b,turn,skills,ms,fixture){
   fixture:!!fixture,requests:calls.length,retries:Math.max(0,count-1),outcome:turn.outcome.code,
   units:calls.reduce((n,x)=>n+x.units,0),generation:count};
  if(verified)Object.assign(row,{skills:skills.map(({id,path,version})=>({id,path,version})),strategy:strategy?.method,
-  reason:strategy?.trigger,visual:strategy?.visual,format:preferences(b,t).format,help:a.support,adjustment:teaching(b,t).adjustment,
+  stage:strategy?.stage,reason:strategy?.trigger,visual:strategy?.visual,format:preferences(b,t).format,help:a.support,adjustment:teaching(b,t).adjustment,
   teacherVersion:teaching(b,t).version});
  b.dispatch=[...(b.dispatch||[]).filter(x=>x.revision!==row.revision&&x.at>at-30*86400000),row].slice(-96);
 }
 export function evidence(b){
  const m=memory(b),rows=(b.dispatch||[]).filter(x=>x.at>Date.now()-30*86400000);
- const live=rows.filter(x=>x.verified),uses={},strategies={};
+ const live=rows.filter(x=>x.verified),uses={},strategies={},sessions=new Map();
+ for(const r of rows){
+  const lesson=sessions.get(r.attempt)||{objective:r.objective,requests:0,verified:0,ms:0,routingUnits:0,fixture:r.fixture};
+  lesson.requests+=r.requests;lesson.verified+=Number(r.verified);lesson.ms+=r.ms;lesson.routingUnits+=r.units;
+  sessions.set(r.attempt,lesson);
+ }
  for(const r of live){
   for(const x of r.skills){const key=x.id+" v"+x.version;uses[key]=(uses[key]||0)+1}
   const key=[r.objective,r.adjustment||r.format,r.visual].join(" · ");
   const cohort=strategies[key]??={supplied:0,independent:0,correct:0};
   cohort.supplied++;
-  const next=live.find(x=>x.objective===r.objective&&x.revision>r.revision);
+  // Associate new evidence with the latest preceding teaching strategy.
+  // An independent prompt with no help is not itself teaching support.
+  const next=live.find(x=>x.attempt===r.attempt&&x.objective===r.objective&&x.revision>r.revision&&x.stage==="guided");
+  if(r.stage==="independent")continue;
   for(const a of m.attempts.filter(a=>a.proofId===r.attempt&&a.turnRevision>=r.revision&&(!next||a.turnRevision<next.revision)&&a.independent&&!a.assisted&&!m.excluded.includes(a.id))){
-   cohort.independent++;if(a.correct)cohort.correct++;
+   cohort.independent++;if(a.correct&&a.method!=="incorrect"&&a.method!=="gap"&&a.method!=="different")cohort.correct++;
   }
  }
- return {eligible:live.length,uses,strategies,helpRequests:live.filter(r=>r.reason==="help").length,
+ return {eligible:live.length,uses,strategies,
+  confirmed:live.filter(x=>x.application).map(({at,objective,application})=>({at,objective,...application})),
+  helpRequests:live.filter(r=>r.reason==="help").length,
   caveat:"Dispatched guidance is not confirmed use. Outcomes are observations in a limited sample. No diagnosis or causal conclusion.",
-  metrics:{generations:rows.filter(r=>r.generation).length,firstPass:live.filter(r=>r.firstPass).length,verified:live.length,
+  metrics:{sessions:[...sessions.values()],generations:rows.filter(r=>r.generation).length,firstPass:live.filter(r=>r.firstPass).length,verified:live.length,
    requests:rows.reduce((n,r)=>n+r.requests,0),retries:rows.reduce((n,r)=>n+r.retries,0),
    receiptBytes:new TextEncoder().encode(JSON.stringify(b.core.receipts)).length,bundleBytes:new TextEncoder().encode(JSON.stringify(b)).length},
   turns:rows};
@@ -77,7 +87,10 @@ export async function about(f,b){
  return {name:profile.name,needs:profile.needs,sats:profile.sats,description:profile.description,adjustments:profile.adjustments,
   baseline:Object.entries(profile.skills).map(([skill,items])=>({skill:topics[skill]?.title||skill,correct:items.filter(x=>x.correct).length,count:items.length,at:items[0].date})),
   settings:memory(b).defaults,preference:b.support?.preference,agreed:b.support?.agreed,options,
-  published:[...relevant.values()],observed:evidence(b).uses};
+  published:[...relevant.values()],observed:evidence(b).uses,
+  recent:memory(b).attempts.filter(x=>!memory(b).excluded.includes(x.id)).slice(-5).map(x=>({at:x.at,title:topics[x.objective].title,
+   mode:x.independent?"Independent":"Supported",result:x.correct?"result correct":"needs another check",method:x.method})),
+  reported:b.support?.observations?.filter(o=>b.support.adjustments.some(a=>a.observation===o.id)).slice(-3)};
 }
 const check=x=>{if(!x)throw Error("NOT_ALLOWED")};
 const add=(list,row,n=32)=>[...(list||[]),row].slice(-n);
@@ -93,10 +106,14 @@ export function routeWelfare(b,at){
  record(c,"System","simulated lead notification",at,event.id);
 }
 const summary=(b,professional)=>{
- const report=evidence(b),p=b.core.active?.proof;
+ const report=evidence(b),p=b.core.active?.stage==="awaiting-teacher"?null:b.core.active?.proof;
  const c=init(b);
- return {objective:topics[p?.objective]?.title,shown:Object.keys(p?.achieved||{}),outstanding:p?.gap||publicPlanSafe(p)?.focus||"Review with teacher",
-  adjustments:c.adjustments.slice(-5),sample:report.eligible,strategies:report.strategies,caveat:report.caveat,goal:c.agreed,
+ return {objective:topics[p?.objective]?.title,shown:Object.keys(p?.achieved||{}),outstanding:p?.gap||publicPlanSafe(p)?.focus||(p?"Delayed retrieval":"Review with teacher"),
+  nextStep:p?.gap?"Discuss the specific difficulty with the teacher":p?.pending?"Teacher review pending":p?.criteria[publicPlanSafe(p)?.focus]||"Agree the next review",
+  observed:compare(b).slice(-3).map(({support,subject,before,after,reviewAt})=>({support,subject,before,after,reviewAt})),
+  confirmed:report.confirmed.slice(-5),helpRequests:report.helpRequests,
+  adjustments:c.adjustments.slice(-5).map(({support,subject,at,actor,reviewAt,source,status})=>({support,subject,at,actor,reviewAt,source,status})),
+  sample:report.eligible,strategies:report.strategies,caveat:report.caveat,goal:c.agreed,
   ...(professional?{sources:report.turns.filter(x=>x.verified).slice(-12).map(({at,objective,reason,strategy,adjustment,format,visual})=>({at,objective,reason,strategy,adjustment,format,visual})),
    observations:c.observations.slice(-5)}:{})};
 };
@@ -105,7 +122,7 @@ export function compare(b){
  const c=init(b);
  return c.adjustments.map(r=>{
   const rows=memory(b).attempts.filter(x=>topics[x.objective]?.subject===r.subject&&!memory(b).excluded.includes(x.id)&&x.independent&&!x.assisted);
-  const count=xs=>({correct:xs.filter(x=>x.correct).length,total:xs.length});
+  const count=xs=>({correct:xs.filter(x=>x.correct).length,methodShown:xs.filter(x=>["valid","shown"].includes(x.method)).length,total:xs.length});
   return {...r,before:count(rows.filter(x=>x.at<r.at)),after:count(rows.filter(x=>x.at>=r.at))};
  });
 }
@@ -114,14 +131,14 @@ function view(f,b,role,at){
  const common={role,name:f.profile.name,actor:actors[role],revision:c.revision||0,lessonRevision:b.core.revision,options};
  if(["lead","deputy"].includes(role)){
   return {...common,referral:c.referral?.owner===role?c.referral:null,
-   history:c.audit.filter(x=>x.target===c.referral?.id)};
+   history:c.referral?.owner===role?c.audit.filter(x=>x.target===c.referral.id):[]};
  }
  if(role==="pupil")return {...common,preference:c.preference,agreed:c.agreed};
  if(role==="teacher")return {...common,subjects,period:c.period,teachers:Object.fromEntries(subjects.map(s=>[s,c.teachers[s]||[base(s)]])),
   observations:c.observations,preference:c.preference,agreed:c.agreed,adjustments:compare(b),submitted:c.submitted,
-  audit:c.audit.filter(x=>x.target!==c.referral?.id&&!["draft","save"].includes(x.action)),shared:c.shared,
+  audit:c.audit.filter(x=>(!c.referral||x.target!==c.referral.id)&&!["draft","save"].includes(x.action)),shared:c.shared,
   preview:{carer:summary(b,false),professional:summary(b,true)},report:evidence(b),attempts:b.historyV2,
-  active:a?.stage==="awaiting-teacher"?null:{...publicPlanSafe(p),objective:topics[a?.objectiveId]?.title,checks:p?.checks,pending:p?.pending,stage:a?.stage}};
+  active:a?.stage==="awaiting-teacher"?null:{...publicPlanSafe(p),balance:!!a?.generatedQuestion?.balance,required:p?.required,reference:p?.criterionEvidence,objective:topics[a?.objectiveId]?.title,checks:p?.checks,pending:p?.pending,stage:a?.stage}};
  const shared=c.shared.filter(x=>x.audience===role&&!x.withdrawn);
  return {...common,shared,...(role==="carer"?{observations:c.observations}:
   {draft:c.draft,submission:c.submitted,scope:"Educational observations and recommendations only"})};
@@ -131,7 +148,8 @@ export async function support(f,b,body,credential,owner,at=Date.now()){
  const role=owner?"teacher":credential?.role;
  check(actors[role]&&Object.hasOwn(actors,role));
  const actor=actors[role],action=body.action;
- if(!owner&&role!=="pupil")check(credential.school===school&&credential.pupil===f.profile.id&&credential.expiry>at&&c.grants[role]===credential.id);
+ if(a?.stage==="awaiting-teacher"&&role==="teacher"&&["review","coach","require"].includes(action))throw Error("RESTRICTED");
+ if(!owner&&role!=="pupil")check(credential.session===f.skillsScope&&credential.school===school&&credential.pupil===f.profile.id&&credential.expiry>at&&c.grants[role]===credential.id);
  if(action==="view")return view(f,b,role,at);
  check((c.revision||0)===body.revision);
  let target,extra={};
@@ -168,9 +186,10 @@ export async function support(f,b,body,credential,owner,at=Date.now()){
   c.teachers[body.subject]=add(list,{...v,actor,at,version:list.at(-1).version+1},8);target=body.subject;
  }else if(owner&&action==="adjust"){
   check(subjects.includes(body.subject)&&Number.isInteger(body.days)&&body.days>=1&&body.days<=90);
+  if(body.source==="home")check(c.observations.length);
   if(c.preference)c.agreed={at,actor,goal:c.preference.goal};
   c.adjustments=add(c.adjustments,{id:crypto.randomUUID(),actor,at,subject:body.subject,source:choices("source",body.source),
-   support:choices("support",body.support),status:"approved",reviewAt:at+86400000*body.days});
+   support:choices("support",body.support),status:"approved",observation:body.source==="home"?c.observations.at(-1).id:null,reviewAt:at+86400000*body.days});
  }else if(owner&&action==="share"){
   check(["carer","professional"].includes(body.audience)&&body.confirm===true&&body.lessonRevision===b.core.revision);
   const content=summary(b,body.audience==="professional");
@@ -194,6 +213,11 @@ export async function support(f,b,body,credential,owner,at=Date.now()){
  }else if(owner&&action==="coach"){
   check(p?.failures>=3&&a.stage==="guided"&&body.lessonRevision===b.core.revision);
   p.failures=0;a.pendingNext={reason:"teacher-supported",correct:false};
+ }else if(owner&&action==="observed-use"){
+  const row=b.dispatch?.find(x=>x.verified&&x.revision===body.turn&&x.at>at-30*86400000);
+  check(row&&row.skills.some(s=>s.id===body.skill));
+  row.application={actor,reviewedAt:at,support:choices("support",body.support),observation:choices("observation",body.observation)};
+  row.confirmedSkill=body.skill;target=String(row.revision);
  }else if(owner&&action==="period"){
   check([20,30,40,50,60].includes(body.minutes));c.period=body.minutes;
  }else if(owner&&action==="require"){

@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Checking visuals</title></head>
+<body><iframe width="320" height="700" title="Visual test"></iframe>
+<script type="module">
+import {semantic,renderSemantic} from "/semantic.mjs";
+const f=document.querySelector("iframe");
+const data=[
+ ["proportion",[2,5,6,15]],["motion",[4,8]],["line",[-12,8,2,-4]],
+ ["plot",[["Start",-3,-4],["End",1,2]]],["bars",[["Week one",40],["Week two",83]]],
+ ["structure",["Animal cell","Nucleus"]],["flow",["Textual clue","Check context","Consider an alternative"]],
+ ["rectangle",[10,4]],["fraction",[5,9]],["map",[["River",-2,4],["Town",3,-3]]],
+ ["timeline",[["Letter",1802],["Memoir",1828]]],["equation",[3,2,21]]
+];
+try{
+ await new Promise(resolve=>{f.onload=resolve;f.src="/future.html"});
+ const doc=f.contentDocument;
+ doc.body.replaceChildren();
+ const host=doc.createElement("div");host.className="activity";doc.body.append(host);
+ for(const [kind,values] of data)renderSemantic(host,semantic({version:2,panels:[{kind,data:values}]}));
+ const slider=doc.querySelector("input");slider.focus();
+ if(!slider.labels.length||doc.activeElement!==slider)throw Error("slider labelling");
+ slider.value=4;slider.dispatchEvent(new Event("input"));
+ if(doc.querySelector("output").textContent!=="4 seconds · 16 metres")throw Error("motion");
+ const marks=doc.querySelectorAll("figure:first-child rect");
+ if(marks.length!==20||[...marks].filter(x=>x.getAttribute("fill")==="#007363").length!==8)throw Error("proportion");
+ for(const width of [320,390,430,768]){
+  f.width=width;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+  if(doc.documentElement.scrollWidth>width)throw Error("overflow "+width);
+  for(const svg of doc.querySelectorAll("svg")){
+   const box=svg.getBoundingClientRect();
+   if(!box.width||!box.height)throw Error("hidden");
+   for(const label of svg.querySelectorAll("text")){
+    const bounds=label.getBoundingClientRect();
+    if(bounds.left<box.left-1||bounds.right>box.right+1||bounds.top<box.top-1||bounds.bottom>box.bottom+1)throw Error("clipped "+label.textContent);
+   }
+  }
+ }
+ f.width=320;slider.scrollIntoView({block:"center"});document.title="PASS semantic layout";
+ slider.addEventListener("input",e=>{if(e.isTrusted&&+slider.value===5)document.title="PASS keyboard motion"});
+}catch(e){document.title="FAIL "+e.message}
+</script></body></html>

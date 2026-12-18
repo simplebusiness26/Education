@@ -59,7 +59,7 @@ function build(panel){
   const max=Math.max(...d.map(x=>x[1]));valid(time||max>0);height=42*d.length+14;
   if(time)line(24,24,24,height-32,blue,3);
   d.forEach(([name,value],i)=>{
-   const y=i*42+12;text(time?24:14,y+17,i+1);
+   const y=i*42+12;if(!time)text(14,y+17,i+1);
    if(time){dot(24,y+12,13,blue);text(24,y+18,i+1,"white");text(103,y+18,value)}
    else{if(value)rect(34,y,176*value/max,24,green);text(246,y+18,value)}
    notes.push(name+" · "+value);

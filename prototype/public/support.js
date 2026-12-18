@@ -58,12 +58,12 @@ function render(r){
  if(r.role==="teacher"){
   const work=section("Evidence and next steps"),a=r.active;
   if(a?.criteria){
-   add(work,"h3",a.objective);
+   add(work,"h3",a.objective);add(work,"p",a.reference);
    for(const [id,text] of Object.entries(a.criteria))add(work,"p",(a.shown.includes(id)?"Shown":"Still to check")+" · "+text);
    if(a.gap)add(work,"p","Focus the next check on "+a.gap+".");
    if(a.feedback)add(work,"p",a.feedback);
    if(a.needsHelp)button(work,"I reviewed the gap · try a supported check",()=>act("coach"));
-   if(a.balance){
+   if(a.balance&&!a.pending){
     const required=field(work,"Method required for this objective",["any","expand","inverse"],a.required);
     button(work,"Set method",()=>act("require",{method:required.value}));
    }
@@ -79,6 +79,17 @@ function render(r){
   add(work,"p",r.report.eligible+" checked teaching turns in the retained sample. "+r.report.caveat);
   detail(work,"Strategy observations",r.report.strategies);detail(work,"Guidance dispatch counts",r.report.uses);
   detail(work,"Timing and usage",r.report.metrics);detail(work,"Turn receipts",r.report.turns);
+  const checked=r.report.turns.filter(x=>x.verified&&x.skills.length);
+  if(checked.length){
+   const log=detail(work,"Record support seen in a checked turn");
+   const turn=field(log,"Teaching turn",checked.map(t=>t.revision));
+   checked.forEach((t,i)=>turn.options[i].text=t.subject+" · "+date(t.at)+" · "+t.revision);
+   const skill=field(log,"Guidance supplied",[]);
+   turn.onchange=()=>{skill.replaceChildren();for(const s of checked.find(t=>t.revision===+turn.value).skills)skill.add(new Option(s.path+" v"+s.version,s.id))};
+   turn.onchange();
+   const support=field(log,"What you observed",o.support),observation=field(log,"Subsequent evidence",o.observation);
+   button(log,"Record my observation",()=>act("observed-use",{turn:+turn.value,skill:skill.value,support:support.value,observation:observation.value}));
+  }
   const config=section("AI subject teacher");
   const sub=field(config,"Subject",r.subjects),settings=add(config,"div");
   sub.onchange=()=>{

@@ -94,8 +94,14 @@ export class DemoOrchestration{
   const personal=this.profile,preferences=bundle.preferences||personal?.preferences;
   const skillRegistry=autonomous&&this.skillsScope&&this.env.ENABLE_DEMO_SKILLS_EDITOR==="true"?await loadSkillRegistry(storage,this.skillsScope):undefined;
   const sentSkills=[],started=performance.now();
+  const signals=[];
+  if(action==="help"&&!fields.submission){
+   if(/confused|don.t understand|do not understand|not sure/i.test(fields.message))signals.push("confusion");
+   if(/frustrated|frustrating|fed up/i.test(fields.message))signals.push("frustration");
+   if(bundle.learning?.redirects>=2)signals.push("distraction");
+  }
   const presentation=(topicId,e)=>({...teachingPlan(personal,preferences,topicId,e?.source==="synthetic-entry-diagnostic"?undefined:e),...(this.generative?this.context?.(bundle,topics[topicId]):{})});
-  const support=personal?{initialEvidence:id=>baseline(personal,id),teachingContext:({objective,evidence})=>({...presentation(objective.id,evidence),...(autonomous?{teachingGuidance:{policy:"Use approved guidance as flexible pedagogical suggestions. Individual accommodations, curriculum, safety and evidence rules take precedence. Never impersonate a teacher or claim to inspect unseen work.",skills:teachingSkills({schoolId:SCHOOL,subject:objective.subject,profile:personal,evidence,registry:skillRegistry})}}:{})}),guidePlan:(plan,{objective,evidence,stage})=>{if(stage!=="guided")return plan;const p=presentation(objective.id,evidence);const difficulty=p.level==="foundations"?1:p.level==="extension"||p.pace==="challenge"?3:2;return {...plan,difficulty};},authoredFallback:({objective,evidence,reason})=>explanation(DATA.topics[objective.id],presentation(objective.id,evidence),{intro:reason==="lesson-start",incorrect:reason==="incorrect-answer"||reason==="persistent-misconception"})}:{};
+  const support=personal?{initialEvidence:id=>baseline(personal,id),teachingContext:({objective,evidence})=>({...presentation(objective.id,evidence),...(autonomous?{teachingGuidance:{policy:"Use approved guidance as flexible pedagogical suggestions. Individual accommodations, curriculum, safety and evidence rules take precedence. Never impersonate a teacher or claim to inspect unseen work.",skills:teachingSkills({schoolId:SCHOOL,subject:objective.subject,profile:personal,evidence,signals,registry:skillRegistry})}}:{})}),guidePlan:(plan,{objective,evidence,stage})=>{if(stage!=="guided")return plan;const p=presentation(objective.id,evidence);const difficulty=p.level==="foundations"?1:p.level==="extension"||p.pace==="challenge"?3:2;return {...plan,difficulty};},authoredFallback:({objective,evidence,reason})=>explanation(DATA.topics[objective.id],presentation(objective.id,evidence),{intro:reason==="lesson-start",incorrect:reason==="incorrect-answer"||reason==="persistent-misconception"})}:{};
   const onTeachDispatch=this.teachingTraceEnabled||autonomous?skills=>{
    if(!Array.isArray(skills))return;
    for(const s of skills.slice(0,12)){

@@ -9,6 +9,8 @@ const methods = {
 export function planFor(o,now,prior={}){
  const method=methods[o.subject]||"Select relevant evidence and justify a decision";
  return {version:2,id:crypto.randomUUID(),started:now,objective:o.id,
+  source:o.sources?.[0]?.id,versionOfSource:o.version,prerequisite:prior.prerequisite,
+  criterionEvidence:o.sources?.[0]?.excerpt?.slice(0,460),
   criteria:{concept:"Explain "+o.title.toLowerCase()+" using a relevant example",method,
    transfer:"Apply "+o.title.toLowerCase()+" in a different situation",summary:"Describe why it works or demonstrate it another way"},
   achieved:{},checks:[],strategies:prior.strategies||[],previous:prior.previous||0,kind:prior.kind||"lesson",
@@ -19,8 +21,9 @@ export function nextCriterion(p){
 }
 export function instruction(p,stage,now){
  const focus=nextCriterion(p);
- return {version:2,focus,goal:p.criteria[focus],criteria:p.criteria,alreadyShown:Object.keys(p.achieved),
-  gap:p.gap,previousAttempts:p.previous,recent:p.strategies.slice(-4),remainingMinutes:Math.max(0,p.minutes-Math.floor((now-p.started)/60000)),
+ return {version:2,focus,goal:p.criteria[focus],criteria:p.criteria,reference:p.criterionEvidence,prerequisite:p.prerequisite,requiredMethod:p.required,alreadyShown:Object.keys(p.achieved),
+  gap:p.gap,decision:p.gap?"diagnose only the failed step":p.achieved.concept?"vary the context":p.previous?"retrieve then extend":"model, connect, check",
+  priorOutcomes:p.checks.slice(-4).map(({component,correct,method,independent})=>({component,correct,method,independent})),previousAttempts:p.previous,recent:p.strategies.slice(-4),remainingMinutes:Math.max(0,p.minutes-Math.floor((now-p.started)/60000)),
   task:stage==="independent"?
    (focus==="concept"?"Check meaning independently.":"Require independent transfer in a genuinely unfamiliar setting. Ask for working."):
    p.gap?"Isolate only the gap with a diagnostic question. Change representation, context, quantities and method. Keep what was demonstrated.":
@@ -29,9 +32,9 @@ export function instruction(p,stage,now){
 const tokens=x=>[...new Set((x.toLowerCase().match(/[\p{L}\d]+/gu)||[]).filter(w=>w.length>2&&!/^(the|and|how|which|what|this|that|for|are|from|show|explain|your|would|does)$/.test(w)))];
 const quantities=x=>(x.match(/\d+(?:\.\d+)?/g)||[]).sort().join(",");
 export function strategyFor(c,context){
- const q=c.question,visual=c.diagram?.panels?.map(x=>x.kind).join("+")||c.diagram?.kind||c.diagram?.title||q.activity?.title||"text";
+ const q=c.question,visual=c.diagram?.panels?.map(x=>x.kind).join("+")||(c.diagram?"illustration":q.activity?"investigation":"text");
  const content=q.prompt||c.text;
- return {item:q.id,task:content.slice(0,160),numbers:quantities(content),visual,method:context.strategy,
+ return {item:q.id,task:content.slice(0,160),numbers:quantities(content),visual,method:context.lessonPlan?.goalSupport?.method||context.strategy||"adaptive",
   context:context.presentation?.format,example:c.text.slice(0,160),stage:context.stage,trigger:context.reason};
 }
 export function novel(p,row,retained){
@@ -42,7 +45,12 @@ export function novel(p,row,retained){
  return !p.strategies.some(old=>{
   if(retained)return old.example===row.example;
   if(row.numbers&&old.numbers===row.numbers)return true;
+  if(row.numbers&&row.numbers===quantities(old.example))return true;
+  if(row.stage==="independent"&&old.stage==="independent"&&row.task.startsWith("Calculate ")&&old.task.startsWith("Calculate ")&&
+   row.task.replace(/\d+/g,"#")===old.task.replace(/\d+/g,"#"))return true;
   if(!row.numbers&&similar(row.task,old.task))return true;
+  if(row.stage==="independent"&&row.numbers&&old.numbers&&row.task.length>32&&
+     similar(row.task.replace(/\d+/g,""),old.task.replace(/\d+/g,""))&&!/^(Solve |Complete )/.test(row.task))return true;
   if(p.gap||p.kind==="restart"&&!p.checks.length){
    if(old.stage==="guided"&&similar(old.example,row.example))return true;
    if(old===p.strategies.at(-1)&&row.visual!=="text"&&row.visual===old.visual)return true;
@@ -112,18 +120,18 @@ export function noteResult(p,q,{correct,independent,method,at,delayed=false,acto
  const strategy=p.strategies.findLast(x=>x.item===q.id);
  if(strategy)strategy.outcome={correct,method};
  if(!independent){
-  p.gap=correct?null:component;
+  p.gap=correct?null:p.gap||component;
   if(!correct)p.failures++;
   return correct?"You used the example successfully. Try a new situation on your own.":"Let’s find the tricky step with a different example.";
  }
  if(method==="valid")p.achieved.method=row;
- if(correct&&component==="concept")p.achieved.concept=row;
+ if(correct&&component==="concept"&&!["incorrect","different"].includes(method))p.achieved.concept=row;
  if(correct&&component==="transfer"&&method==="valid")p.achieved.transfer=row;
  if(!correct||component!=="concept"&&method!=="valid"||["incorrect","different"].includes(method)){
   p.failures++;
   p.gap=method==="valid"?"final calculation":correct?"method":component;
-  if(method==="valid")return "Your method works. Check the last calculation and the value you entered.";
-  if(method==="incorrect")return "One of your calculations doesn’t balance. Check each side before going further.";
+  if(method==="valid")return q.type==="numeric"?"Your method works. Check the last calculation and the value you entered.":"Your reasoning is useful. Check that the option you chose follows from it.";
+  if(method==="incorrect")return actor==="engine"?"One of your calculations doesn’t balance. Check each side before going further.":"Your teacher wants to check the step that connects your evidence to your conclusion.";
   if(method==="different")return "That is another method. Show the method requested for this objective too.";
   return correct?"The result matches. I still need to see how you got there.":"Let’s check which rule fits and why.";
  }
@@ -131,7 +139,7 @@ export function noteResult(p,q,{correct,independent,method,at,delayed=false,acto
  return component==="concept"?"You identified the idea. Now apply it in a new situation.":"You showed your method on a new problem. How would you explain it?";
 }
 export function publicPlan(p){
- return {id:p.id,kind:p.kind,criteria:p.criteria,shown:Object.keys(p.achieved),focus:nextCriterion(p),gap:p.gap,
+ return {id:p.id,prerequisite:p.prerequisite,kind:p.kind,criteria:p.criteria,shown:Object.keys(p.achieved),focus:nextCriterion(p),gap:p.gap,
   review:!!p.pending,summary:nextCriterion(p)==="summary",needsHelp:p.failures>=3,previous:p.previous,
   engagement:{questions:p.questions,responses:p.checks.length},feedback:p.feedback};
 }
@@ -139,6 +147,7 @@ export function queueReview(s,q,e,cmd,now,mark){
  const p=s.proof, summary=nextCriterion(p)==="summary";
  if(!p||p.pending||p.failures>=3||s.stage!=="independent"||s.pendingNext||cmd.questionId!==q.id)throw Error("STALE_PROOF");
  const correct=summary?null:mark(q,cmd.final).correct;
+ if(summary&&cmd.final!=="")throw Error("INVALID_SUMMARY");
  const method=summary?"review":working(q,cmd.message,p.required);
  if(method==="review"){
   p.pending={id:crypto.randomUUID(),at:now,kind:summary?"summary":"working",response:cmd.message,

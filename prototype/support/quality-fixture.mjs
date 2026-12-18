@@ -44,5 +44,5 @@ export function curriculumTurn(c){
  const e=examples[c.subject],guided=c.stage==="guided";
  const [prompt,answer,other]=e[guided?"practice":c.lessonPlan.focus==="concept"?"concept":"transfer"];
  return {text:guided?c.sources[0].excerpt:"Apply this idea independently.",sourceIds:["lesson-reference"],activity:null,
-  diagram:guided?{version:2,panels:[e.diagram]}:null,exercise:{kind:"choice",prompt,answer,options:[answer,other]}};
+  diagram:guided?{version:2,panels:[structuredClone(e.diagram)]}:null,exercise:{kind:"choice",prompt,answer,options:[answer,other]}};
 }

@@ -39,6 +39,14 @@ export async function about(host,session,p){
   add(host,"p","Preferred presentation · "+x.settings.format+" · "+x.settings.pace+" pace");
   add(host,"strong","Starting observations");
   for(const r of x.baseline)add(host,"p",r.skill+" · "+r.correct+" of "+r.count+" correct · "+r.at);
+  if(x.recent?.length){
+   add(host,"strong","Recent work");
+   for(const r of x.recent)add(host,"p",new Date(r.at).toLocaleDateString("en-GB")+" · "+r.title+" · "+r.mode+" · "+r.result+(r.method?" · method "+r.method:""));
+  }
+  if(x.reported?.length){
+   add(host,"strong","Reported at home · reviewed support");
+   for(const r of x.reported)add(host,"p",r.support+" · "+r.observation);
+  }
   add(host,"small","A preference or a support request does not establish a condition.");
   for(const card of x.published){
    const row=add(host,"details"),uses=x.observed[card.id+" v"+card.version]||0;

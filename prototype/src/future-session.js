@@ -1,5 +1,5 @@
 import {publicPlan,planFor} from "../../orchestration/src/learning-proof.mjs";
-import {teaching,keepAttempt,routeWelfare} from "./evidence.js";
+import {teaching,keepAttempt,routeWelfare,quality} from "./evidence.js";
 import {periods} from "./continuity.js";
 import {initial,preview,validateActivity} from "../public/investigation.mjs";
 import {recall} from "./syllabus.js";
@@ -30,10 +30,23 @@ export class FutureSession extends DemoOrchestration{
     while(core.receiptOrder.length&&bytes()>64000)delete core.receipts[core.receiptOrder.shift()];
    }
    routeWelfare(b,this.clock());
-   if(b.core.active?.proof?.failures>=3)this.notify(b,"uncertain",3,"A teacher needs to check the outstanding step.");
+   if(b.core.active?.stage!=="awaiting-teacher"&&b.core.active?.proof?.failures>=3)this.notify(b,"uncertain",3,"A teacher needs to check the outstanding step.");
    return store.put(stateKey,b);
   };
 
+ }
+ async load(){
+  const b=await super.load();
+  // In-progress autonomous V1 attempts get a conservative gate without resetting old achievements.
+  for(const a of [b.core.active,...Object.values(b.archived).map(x=>x.active)]){
+   if(a?.autonomous&&!a.proof&&["guided","independent","paused"].includes(a.stage)){
+    const t=topics[a.objectiveId];
+    a.proof=planFor({...t,sources:[{id:"lesson-reference",excerpt:t.fact}],version:a.objectiveVersion},this.clock(),quality(b,t.id));
+    a.proof.id="migrated-"+a.questionId;
+    a.proof.required="any";
+   }
+  }
+  return b;
  }
  context(b,t){
   const m=memory(b);
@@ -82,7 +95,7 @@ export class FutureSession extends DemoOrchestration{
   }
   if(active.proof){
    const p=active.proof;
-   v.proof={...publicPlan(p),item:active.questionId,required:p.required,teacher:teaching(b,t)};
+   v.proof={...publicPlan(p),canCheck:v.stage==="guided"&&!v.pendingContinuation&&!p.pending&&!p.failures&&!m.task&&!p.gap,item:active.questionId,required:p.required,teacher:teaching(b,t)};
    if(v.proof.review||v.proof.needsHelp||v.proof.summary&&v.stage==="independent"){
     Object.assign(v,{index:null,question:null,options:[],workspace:null,activity:null,diagram:null,reflection:null});
    }
@@ -180,6 +193,15 @@ export class FutureSession extends DemoOrchestration{
   }
   delete a.localReply;
   if(a.pendingNext&&["answer","workspace"].includes(path))fail("CONTINUATION_REQUIRED");
+  if(path==="check-ready"){
+   exact(body,"sessionId revision");
+   if(!a.proof||a.stage!=="guided"||a.pendingNext||a.proof.pending||a.proof.failures||m.task||a.proof.gap||m.teacherPause)fail("INVALID_COMMAND");
+   a.opening=false;a.stage="independent";a.pendingNext={reason:"prior-knowledge-check",correct:false};
+   // No click-based evidence. The same independent gate still applies.
+   await this.run(b,"continue");
+   await this.persist(b);
+   return this.display(b);
+  }
   if(path==="workspace"){
    a.opening=false;
    exact(body,"sessionId revision action");
@@ -198,7 +220,7 @@ export class FutureSession extends DemoOrchestration{
      typeof body.working!=="string"||!body.working.trim()||body.working.length>300||body.index!==a.questionId)fail("INVALID_ANSWER");
    const result=await this.run(b,"help",{submission:true,message:body.working,questionId:body.index,final:body.choice});
    const p=b.core.active.proof;
-   if(p.pending)this.notify(b,"uncertain",1,"Check submitted working or summary against the objective.");
+   if(p.pending&&b.core.active.stage!=="awaiting-teacher")this.notify(b,"uncertain",1,"Check submitted working or summary against the objective.");
    if(result.execution.outcome.answerAccepted)recordAttempt(b,t,{proofId:p.id,turnRevision:body.revision,correct:result.execution.outcome.correct,
     method:p.checks.at(-1)?.method,independent:true,assisted:false,kind:"working",source:a.generatedSource,delayed:p.checks.at(-1)?.delayed},now);
   }else if(path==="answer"){

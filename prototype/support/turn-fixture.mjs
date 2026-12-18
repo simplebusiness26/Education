@@ -13,7 +13,7 @@ export function turn(c){
   controls:[{id:"t",label:"Seconds",kind:"range",min:0,max:5,step:1,initial:0}],
   bindings:[{element:"marker",field:"x",expr:["+",40,["*",40,["var","t"]]]},{element:"marker",field:"y",expr:["-",130,["*",20,["var","t"]]]}]};
  const base={sourceIds:["lesson-reference"],diagram:null,exercise:null,activity:null};
- if(independent)return {...base,text:"Try this independently.",exercise:{kind:"calculation",expression:["*",4,n+2]}};
+ if(independent)return {...base,text:"Try this independently.",exercise:{kind:"calculation",expression:["*",4,n+2],...(c.lessonPlan?.focus==="transfer"?{situation:"A second journey takes 5 seconds at 4 metres per second. How many metres?"}:{})}};
  if(c.retainQuestion)return {...base,text:"Example "+c.priorExplanations.length+". Compare the same time interval at a different speed.",diagram:scene};
  if(c.previousOutcome)return {...base,text:"Look at each interval again.",exercise:{kind:"calculation",expression:["+",3,n]}};
  return {...base,text:"Move the marker to investigate a steady speed.",activity,exercise:{kind:"activity",target:{t:3},rule:["eq",["*",2,["var","t"]],6]}};

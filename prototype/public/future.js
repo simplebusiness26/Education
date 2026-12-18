@@ -364,7 +364,7 @@ function appendTeachingTrace(turn,s){
  turn.append(details);
 }
 function render(s){
- lesson=s;el("assessment").replaceChildren();el("helpForm").hidden=true;el("nextLesson").hidden=true;el("pauseLesson").hidden=true;
+ lesson=s;el("checkReady").hidden=!s?.proof?.canCheck;el("assessment").replaceChildren();el("helpForm").hidden=true;el("nextLesson").hidden=true;el("pauseLesson").hidden=true;
  el("options").hidden=true;el("options").open=false;el("speak").textContent="Read aloud";el("speak").hidden=true;
  el("picker").hidden=!!s&&!s.complete&&!s.human&&(!s.proof||s.teacherPause);
  el("restart").hidden=!s?.proof||s.stage==="paused"||s.proof.review||s.proof.needsHelp;
@@ -385,7 +385,7 @@ function render(s){
    if(!window.speechSynthesis)return status("Read-aloud unavailable on this device.");
    if(speechSynthesis.speaking){speechSynthesis.cancel();el("speak").textContent="Read aloud";return}
    let description="";try{description=diagramDescription(checkedTeachingDiagram(s))}catch{}
-   const voice=new SpeechSynthesisUtterance([s.cue,s.feedback,description,s.reflection,s.activity?.spec.title,s.activity?.spec.instructions,s.activity?.spec.scene?.description,el("assessment").querySelector("output")?.textContent,s.workspace?.kind==="pizza-sharing"?"Tap three quarters to share with a friend.":s.workspace?.caption,s.workspace?.kind==="pizza-sharing"?"":s.workspace?.prompt||s.question,...(s.options||[])].filter(Boolean).join(". "));
+   const voice=new SpeechSynthesisUtterance([s.cue,s.feedback,s.proof?.focus&&s.proof.criteria[s.proof.focus],description,s.reflection,s.activity?.spec.title,s.activity?.spec.instructions,s.activity?.spec.scene?.description,el("assessment").querySelector("output")?.textContent,s.workspace?.kind==="pizza-sharing"?"Tap three quarters to share with a friend.":s.workspace?.caption,s.workspace?.kind==="pizza-sharing"?"":s.workspace?.prompt||s.question,...(s.options||[])].filter(Boolean).join(". "));
    voice.lang="en-GB";voice.rate=s.plan.pace==="short"?.85:1;
    const focus=log.lastElementChild;
    voice.onstart=()=>focus?.classList.add("reading");
@@ -396,7 +396,7 @@ function render(s){
  if(s.complete||s.human){
   const current=s.lessonId||s.lesson?.id;
   if(s.complete)completed.add(current);
-  const next=nextPeriod(current);
+  const next=periods.some(l=>l.id===current)?nextPeriod(current):null;
   el("nextLesson").textContent=next?"Next lesson · "+next.subject:"End of timetable";
   el("nextLesson").hidden=!next;
  }
@@ -416,6 +416,7 @@ function render(s){
   const p=s.proof;
   if(!s.attempts&&!s.complete&&!s.welfarePause&&!log.childElementCount){
    turn.append(node("h3","Welcome, "+profile.name+"."),node("p","Today we’ll explore "+s.title.toLowerCase()+". "+p.criteria.method+"."));
+   if(p.prerequisite)turn.append(node("small","Think back to "+p.prerequisite.title+". "+p.prerequisite.reason));
    if(p.kind!=="lesson")turn.append(node("small",p.kind==="restart"?"New attempt · previous evidence saved":"Revision · earlier achievements saved"));
   }
   if(!s.complete&&p.focus)turn.append(node("small","Working towards · "+p.criteria[p.focus]));
@@ -454,6 +455,10 @@ function render(s){
  }
  const proofSubmit=(choice,working)=>run(async()=>{
   const next=await request("future/proof",{sessionId:s.id,revision:s.revision,index:s.proof.item,choice,working});
+  if(next.outcome?.kind==="service"&&!next.outcome.answerAccepted){
+   // Keep an unsent explanation in this tab only. Never write it to web storage.
+   s.revision=next.revision;notice.textContent=next.feedback;return;
+  }
   show(next);
   if(next.pendingContinuation&&next.outcome?.code==="continuation-required")await advance(next);
  });
@@ -574,6 +579,7 @@ el("backToProfiles").onclick=()=>{
  follow=true;notice.textContent="";el("futureLesson").hidden=true;log.replaceChildren();pick();
 };
 el("openLesson").onclick=()=>run(()=>open(nextPeriod(null).id));
+el("checkReady").onclick=()=>run(async()=>show(await request("future/check-ready",{sessionId:lesson.id,revision:lesson.revision})));
 el("restart").onclick=()=>run(async()=>{
  const next=await request("future/restart",{sessionId:lesson.id,revision:lesson.revision});
  log.replaceChildren();el("message").value="";follow=true;show(next);
