@@ -703,3 +703,6 @@ Jamie’s proposed home pilot, conditional county-wide access and £X monthly pl
 
 ### 18 December 2026 — pilot sequence
 Jamie confirmed home learning for children awaiting Year 7 places leads the meeting. Verified the pack README and section 06 distinguish wider home access from an optional subsequent Year 7 classroom trial. Documentation only. No pilot or spending approved.
+
+### 18 December 2026 — founder story
+Jamie approved the Buddy Scheme pilot and dyslexia wording. Saved and verified in the meeting-pack README. Section 02 remains on hold. No external message sent.
