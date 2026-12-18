@@ -2,6 +2,8 @@
 
 **Meeting pack | 18 December 2026 | Draft for founder review and exploratory discussion with Councillor Sam Raby, West Sussex**
 
+> **Optional follow-on for interested Year 7 schools.** The [lead proposal](README.md#lead-proposal--bridging-the-gap-at-home) supports children waiting at home for a school place. The classroom design, timetable and assumptions below apply only to a separate school trial after a successful home pilot and fresh approval.
+
 ## Executive summary
 
 Propose a tightly bounded supervised feasibility study with 30 Year 7 pupils at one partner school, over six teaching weeks, within one approved subject, with three supervised sessions per pupil per week (18 each; 540 planned pupil-sessions). The six-week duration and dosage are recommendations from Deep Research, not agreed dates or legal standards. Use the school's actual scheme of work. A second subject requires separate curriculum, risk and evaluation approval. The purpose is to assess safety, practical deliverability, accessibility, tutoring quality, independent thinking, exploratory learning, teacher workload and cost; no claim that a 30-pupil study demonstrates attainment efficacy.
