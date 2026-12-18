@@ -714,3 +714,9 @@ Verified both versions of the dyslexia paragraph in the meeting-pack README. Jam
 - Craig asked Dot to complete its build-plan role. In progress; acknowledges PR #24 and the canonical handover.
 - Candidate: `8acc23de791f95bbbda8c4e0c0f7b5c1b56f63d5`. Scope: independent native, packaging, browser and hosted synthetic acceptance; investigate and safely repair defects in isolation. No production change or spend. Current phase still requires separate release authorisation.
 - No independent test results yet. Will record actual evidence and gaps at the next checkpoint.
+
+### 2026-12-18 19:53 UTC — dot-q1-q11-independent-acceptance-02
+- Independently checked PR #24 branch head `8acc23de791f95bbbda8c4e0c0f7b5c1b56f63d5`; application paths match `b2d475d47b09bd613b0ce661fd1992c74e6ac608`. Serving baseline remains `73e62daf1f0c228845cafd9d636bd4ff2b2990a3`, Future enabled. No production change.
+- Node 24.24.0: 147 passed, no failures or skips. Persistence fixture: 96 automated periods, 4 supervised, zero errors; peak bundle 432,440 bytes, core receipts 63,888 bytes. Rewritten offline handler loads; 43 files, 31 modules and 16 browser assets. No production upload/migration claim.
+- Independent Chromium fixtures: four fictional-pupil journeys and all 12 semantic visuals at 320, 390, 430 and 768 CSS px. Keyboard changed the simulation; emulated touch changed the slider too. Not a physical iPhone or assistive-technology test.
+- Isolated hosted AI sampling triggered via ClipMine `a60040474d0a1dd1f61e2d41f962af0f52db7bb3`; the runner cannot upload/promote or write production storage. Billing, quota, model admission and exact candidate receipts pending. Remaining: full hosted journeys, educational review and release decision. No paid change or real records.
