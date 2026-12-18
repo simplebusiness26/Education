@@ -108,3 +108,31 @@ test("a history timeline uses grounded or explicitly hypothetical dates without 
  assert.match(prompt,/clearly hypothetical practice example/);assert.match(prompt,/in increasing order/);
  assert.match(prompt,/Use different dates from any retained task/);assert.equal(example.exercise,null);
 });
+
+test("V2 guided visual help offers valid semantic examples without unlocking the task",async()=>{
+ const {semantic}=await import("../../prototype/public/semantic.mjs");
+ for(const [subject,objectiveId,kind] of [["Mathematics","mathematics-1","fraction"],["Science","science-1","structure"],["Geography","geography-1","map"],["History","history-1","timeline"],["English","english-1","flow"]]){
+  const {prompt,example}=await readPrompt({subject,objectiveId,lessonPlan:{focus:"concept"},retainQuestion:true,pupilMessage:"Show a different labelled diagram without changing my question."});
+  assert.equal(semantic(example.diagram).version,2);
+  assert.equal(example.diagram.panels[0].kind,kind);
+  assert.equal(example.exercise,null);
+  assert.equal(example.activity,null);
+  assert.match(prompt,/Return a non-null semantic diagram with version 2/);
+ }
+});
+
+test("V2 independent fraction concepts request JSON and a server-marked exercise without a visual or answer",async()=>{
+ const {autonomousTurn}=await import("../src/autonomous.mjs");
+ const context={stage:"independent",lessonPlan:{focus:"concept"},subject:"Mathematics",objectiveId:"mathematics-1"};
+ const {example}=await readPrompt(context);
+ let sent;
+ const p=makeModelProvider(async(_model,args)=>{sent=args;return {response:example};},"@cf/openai/gpt-oss-20b");
+ const actual=await p.teach({...scope,...context});
+ assert.deepEqual(sent.response_format,{type:"json_object"});
+ assert.equal(actual.diagram,null);
+ assert.equal(actual.activity,null);
+ assert.deepEqual(Object.keys(actual.exercise).sort(),["bottom","factor","kind","top"]);
+ const result=autonomousTurn(actual,{sources:scope.sources},{stage:"independent"},null,checkedWhiteboard);
+ assert.equal(result.question.answer,6);
+ assert.match(result.question.prompt,/2\/7 = \?\/21/);
+});
