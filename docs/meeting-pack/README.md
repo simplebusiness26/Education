@@ -44,6 +44,18 @@ We’d like to explore a six-week pilot for 30 children learning at home while t
 
 When I was fifteen, nine friends and I took part in a Buddy Scheme pilot. As Year 10 pupils, we tested whether an older pupil could make the move into secondary school easier. We met Year 6 children before they moved up, then met them weekly in Year 7 — a familiar face, someone to listen.
 
-While helping someone else find their feet, I was struggling too. Being dyslexic, academic education often didn’t fit how I learned, but I believe there’s genius in children who think differently.
+While helping someone else find their feet, I was struggling too.
+
+**Jamie and Callum to choose one of the following paragraphs before sharing.**
+
+**A — Original**
+
+Being dyslexic, academic education often didn’t fit how I learned, but I believe there’s genius in children who think differently.
+
+**B — Alternative**
+
+Being dyslexic myself, I found parts of traditional education challenging. I believe every child has individual strengths, some of which only emerge when we find the right way to engage them.
+
+**Shared closing**
 
 My vision brings those experiences together. A familiar Buddy, and learning that adapts to each child’s strengths.
