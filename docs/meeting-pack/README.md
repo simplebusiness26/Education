@@ -39,3 +39,11 @@ Documentation only. No changes to the current application, Dot or Jamie's assign
 We’d like to explore a six-week pilot for 30 children learning at home while they wait for a Year 7 place. If the pilot works, we’d like to explore with West Sussex how to offer that support to every eligible child in the county waiting for a school place. The council and its education partners would lead education and safeguarding, with our team providing the technology.
 
 **Planning note for sections 05–07.** Keep the price at £X per pupil per month until costs and terms are agreed. The home pilot differs from the single-school study in section 06. Agree the model, supervision, access, safety checks and costs before proceeding. Wider access would need a separate capacity review and approval. No offer or funding commitment has been made.
+
+## Jamie’s story — the Buddy Scheme and dyslexia
+
+When I was fifteen, nine friends and I took part in a Buddy Scheme pilot. As Year 10 pupils, we tested whether an older pupil could make the move into secondary school easier. We met Year 6 children before they moved up, then met them weekly in Year 7 — a familiar face, someone to listen.
+
+While helping someone else find their feet, I was struggling too. Being dyslexic, academic education often didn’t fit how I learned, but I believe there’s genius in children who think differently.
+
+My vision brings those experiences together. A familiar Buddy, and learning that adapts to each child’s strengths.
