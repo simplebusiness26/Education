@@ -706,3 +706,6 @@ Jamie confirmed home learning for children awaiting Year 7 places leads the meet
 
 ### 18 December 2026 — founder story
 Jamie approved the Buddy Scheme pilot and dyslexia wording. Saved and verified in the meeting-pack README. Section 02 remains on hold. No external message sent.
+
+### 18 December 2026 — founder wording options
+Verified both versions of the dyslexia paragraph in the meeting-pack README. Jamie and Callum will choose the final wording together. Nothing sent externally.
