@@ -27,3 +27,9 @@ Exploratory meeting with Councillor Sam Raby. Status updated 18 December 2026. D
 ## Boundaries
 
 Documentation only. No changes to the current application, Dot or Jamie's assignments, inference, billing or deployments. All 89 real-pupil release controls remain OPEN until evidenced and approved. No real pupils until school authorisation and independent review. Meeting date, school partner, duration, funding and approvals remain to be agreed.
+
+## Jamie’s proposed meeting message — 18 December 2026
+
+We’d like to explore a six-week pilot for 30 children learning at home while they wait for a Year 7 place. If the pilot works, we’d like to explore with West Sussex how to offer that support to every eligible child in the county waiting for a school place. The council and its education partners would lead education and safeguarding, with our team providing the technology.
+
+**Planning note for sections 05–07.** Keep the price at £X per pupil per month until costs and terms are agreed. The home pilot differs from the single-school study in section 06. Agree the model, supervision, access, safety checks and costs before proceeding. Wider access would need a separate capacity review and approval. No offer or funding commitment has been made.
