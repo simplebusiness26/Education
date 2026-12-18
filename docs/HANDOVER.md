@@ -213,3 +213,36 @@ Dot has the release request. Independently verify this exact integrated revision
 
 ### Dot independent PR #21 acceptance repair
 Chromium accessibility tree exposed identical title and description through the image and visible caption. Keep the visual caption and one checked SVG text alternative. At 320 px the 1,200-unit example retained a 12 CSS-px minimum-size label, with scrolling within the figure and no page overflow. Ax tree, not physical screen reader. Also removed inherited trailing whitespace. Node 24.24.0 suite 96/96 and Chromium fixture journeys retested. This repair does not activate hosted AI or change learning records.
+
+## 18 December 2026 · Q1–Q11 · Dot independent verification
+
+Branch development/teaching-quality-phase. Tested application commit b2d475d47b09bd613b0ce661fd1992c74e6ac608. The PR head adds handover documentation. Verify the exact PR head against the application manifest before accepting it. The current serving baseline was checked at /healthz as 73e62daf1f0c228845cafd9d636bd4ff2b2990a3 with Future enabled. Recheck it and main/docs/SHARED-DEVELOPMENT.md immediately before any later operation.
+
+### Responsibilities and scope
+
+One integrated change covers orchestration, guided and independent assessment, evidence, presentation, role views and tests. Dot owns independent verification. Craig owns quality acceptance and release authorisation. Nothing has been deployed. No council development, model comparison, infrastructure change, external notification or real pupil use.
+
+| Scope | Where to inspect | Independent checks |
+| --- | --- | --- |
+| Q1–Q2 | orchestration/src/core.mjs, learning-proof.mjs, autonomous.mjs, prototype/src/future-session.js | Start with prior knowledge, inspect worked examples, try an alternative method, submit a bare result and a valid method with a slip, transfer independently, review summary, diagnose one gap and reopen. Keep distinct delayed evidence. |
+| Q3–Q4 | prototype/public/semantic.mjs, whiteboard-turn.mjs, lesson-tools.mjs, future.js, orchestration/src/providers.mjs | Inspect a fresh unfamiliar objective, mathematical geometry, captions, scales, safe failure, stored activity state, new replies, formal tone, keyboard and touch. Keep Teaching details collapsed. |
+| Q5–Q7 | /future.html, /teacher.html, /support.html | Compare four profiles and five teachers. Publish and roll back settings, inspect published skill versions, skip support questions, switch mid-task and restart without deleting previous work. |
+| Q8 | orchestration-adapter.js, syllabus.js, teaching-skills.js, evidence.js | Check timeouts, stale submissions, concurrent pupils, safety priority, quota, duplicate retries, record growth and raw versus checked success. |
+| Q9–Q11 | evidence.js, interventions.js, worker.js, /support.html | Follow a preference and home observation through teacher adjustment, evidence and approved snapshots. Verify private professional drafts, withdrawal, denial for wrong relationships and failed simulated delivery to the deputy. |
+
+### Measured locally
+
+- From repository root run node --test prototype/tests/*.test.* orchestration/tests/*.test.* with Node 24.24.0. 147 passed, zero failed. The prior 112-test baseline was run before editing. One obsolete completion assertion was changed to require incomplete transfer. The 35 phase tests include all 20 profile-by-core-subject combinations with synthetic transport and simulated human verdicts.
+- Run node prototype/support/measure-autonomy.mjs. The storage sweep completed 96 automated periods and retained 4 supervised periods with 0 request errors. Peak JSON bundle 432441 bytes and peak core receipts 63888 bytes. The repeated test transport exercises persistence, not educational coverage.
+- From prototype run FIXTURE_AUTONOMY=1 node support/browser-fixture.mjs. WebKitGTK at http://127.0.0.1:4187/autonomy.html passed four journeys at 320, 390, 430 and 768 CSS pixels, including draft recovery, help, transfer, typed working, human review, carer invitation and reopening. /visual-check.html passed 12 semantic panel types at all four widths and an injected native Right key changed the motion example from 4 seconds and 16 metres to 5 seconds and 20 metres. Chromium was absent. The temporary X display reported a shutdown fault after passing WebKit checks. No physical device, real touch, assistive technology or hosted AI result is claimed.
+- Run node prototype/support/release-input.mjs for the source hashes and dependency check. 43 source files, 31 mapped server/shared modules, 16 public assets. Only prototype/public files are browser assets. Exclude support, tests and local fixtures. The module graph check is not a Cloudflare build receipt.
+
+### Critical bridge changes before hosted verification
+
+The previously inspected ClipMine ops/niches-bridge/astra-provider-quota-release.mjs pins the old Education revision and day. Do not replay it. When authorised, assemble the candidate from the exact PR head, using the offline source export in prototype/support/release-input.mjs with --sources and its moduleName mapping. Include semantic.mjs as a shared server dependency and a browser asset. Check the JS MIME and contents of all new files, lesson-tools.mjs, support.js, support.html and semantic.mjs. Preserve old safety, origin, free-plan, limits, namespace, backups, exact revision, all-subject and rollback checks.
+
+The old single-answer success assertion would reject V2. Use assertFirstIndependent on a fresh guided and independent journey, then require a different transfer problem, method evidence and explicit human review before assertReviewedClosure. Check that another attempt cannot duplicate credit. Keep the approved model and direct bridge. Before any guarded release verify free headroom and an authorised day grant. Record actual timing and cost from the provider per verified turn and full lesson. Hold on any unknown entitlement, baseline drift, missing asset, inaccurate teaching or failed safeguard. Roll back to the previously verified Worker version and bindings if a later authorised candidate fails. Preserve pupil records and the existing namespace, including V2 evidence. Never restore an older snapshot over newer writes.
+
+### Open acceptance
+
+Hosted teaching depth, natural dialogue, novelty beyond deterministic checks, accuracy against source material, subject specialist review and actual phone touch still require independent verification. The semantic tools support illustrative maps and schematic structures. They do not verify arbitrary geography or scientific facts. Numerical proof recognition is bounded. Alternative or ambiguous working and all summaries require a demo adult. No claim of real educational efficacy, verified school roles, operational safeguarding, or production readiness. Check existing scheduled continuity work before any release so it cannot restore an earlier revision. No live release is requested by this handover.

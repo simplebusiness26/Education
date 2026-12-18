@@ -28,11 +28,17 @@ export function ingest({version,rows,links,schedule}){
 export const syllabus=ingest({version:graph.version,schedule:periods,links:graph.links,
  rows:Object.values(topics).map(t=>({...t,approved:true,optional:Object.hasOwn(practice,t.id),
   licence:"Original illustrative demo content",version:Object.hasOwn(practice,t.id)?"practice-v1":"demo-v3"}))});
+const materials=new Map();
 export function material(id,schoolId){
  const t=syllabus.lookup(id);if(!t)return null;
- return {id,schoolId,version:t.version,approved:true,subject:t.subject,title:t.title,complexity:"routine",
+ const key=JSON.stringify([schoolId,id,syllabus.version,t.version]);
+ if(materials.has(key))return structuredClone(materials.get(key));
+ const result={id,schoolId,version:t.version,approved:true,subject:t.subject,title:t.title,complexity:"routine",
   sources:[{id:"lesson-reference",version:t.version,licence:t.licence,excerpt:t.fact,provenance:t.source}],
   fallback:t.fact,questions:[],dialogueOnly:true};
+ if(materials.size>=128)materials.delete(materials.keys().next().value);
+ materials.set(key,result);
+ return structuredClone(result);
 }
 export function recall(b,t,now){
  const m=memory(b),link=graph.links[t.id],rows=m.attempts.filter(r=>!m.excluded.includes(r.id));

@@ -1,3 +1,4 @@
+import {quality,receipt,keepAttempt} from "./evidence.js";
 import {loadSkillRegistry} from "./teaching-skill-registry.js";
 import {teachingSkills} from "./teaching-skills.js";
 import {material} from "./syllabus.js";
@@ -92,13 +93,19 @@ export class DemoOrchestration{
   const autonomous=this.autonomyEnabled&&(action==="start"||bundle.core.active?.autonomous===true);
   const personal=this.profile,preferences=bundle.preferences||personal?.preferences;
   const skillRegistry=autonomous&&this.skillsScope&&this.env.ENABLE_DEMO_SKILLS_EDITOR==="true"?await loadSkillRegistry(storage,this.skillsScope):undefined;
-  const sentSkills=[];
+  const sentSkills=[],started=performance.now();
+  const signals=[];
+  if(action==="help"&&!fields.submission){
+   if(/confused|don.t understand|do not understand|not sure/i.test(fields.message))signals.push("confusion");
+   if(/frustrated|frustrating|fed up/i.test(fields.message))signals.push("frustration");
+   if(bundle.learning?.redirects>=2)signals.push("distraction");
+  }
   const presentation=(topicId,e)=>({...teachingPlan(personal,preferences,topicId,e?.source==="synthetic-entry-diagnostic"?undefined:e),...(this.generative?this.context?.(bundle,topics[topicId]):{})});
-  const support=personal?{initialEvidence:id=>baseline(personal,id),teachingContext:({objective,evidence})=>({...presentation(objective.id,evidence),...(autonomous?{teachingGuidance:{policy:"Use approved guidance as flexible pedagogical suggestions. Individual accommodations, curriculum, safety and evidence rules take precedence. Never impersonate a teacher or claim to inspect unseen work.",skills:teachingSkills({schoolId:SCHOOL,subject:objective.subject,profile:personal,evidence,registry:skillRegistry})}}:{})}),guidePlan:(plan,{objective,evidence,stage})=>{if(stage!=="guided")return plan;const p=presentation(objective.id,evidence);const difficulty=p.level==="foundations"?1:p.level==="extension"||p.pace==="challenge"?3:2;return {...plan,difficulty};},authoredFallback:({objective,evidence,reason})=>explanation(DATA.topics[objective.id],presentation(objective.id,evidence),{intro:reason==="lesson-start",incorrect:reason==="incorrect-answer"||reason==="persistent-misconception"})}:{};
-  const onTeachDispatch=this.teachingTraceEnabled?skills=>{
+  const support=personal?{initialEvidence:id=>baseline(personal,id),teachingContext:({objective,evidence})=>({...presentation(objective.id,evidence),...(autonomous?{teachingGuidance:{policy:"Use approved guidance as flexible pedagogical suggestions. Individual accommodations, curriculum, safety and evidence rules take precedence. Never impersonate a teacher or claim to inspect unseen work.",skills:teachingSkills({schoolId:SCHOOL,subject:objective.subject,profile:personal,evidence,signals,registry:skillRegistry})}}:{})}),guidePlan:(plan,{objective,evidence,stage})=>{if(stage!=="guided")return plan;const p=presentation(objective.id,evidence);const difficulty=p.level==="foundations"?1:p.level==="extension"||p.pace==="challenge"?3:2;return {...plan,difficulty};},authoredFallback:({objective,evidence,reason})=>explanation(DATA.topics[objective.id],presentation(objective.id,evidence),{intro:reason==="lesson-start",incorrect:reason==="incorrect-answer"||reason==="persistent-misconception"})}:{};
+  const onTeachDispatch=this.teachingTraceEnabled||autonomous?skills=>{
    if(!Array.isArray(skills))return;
    for(const s of skills.slice(0,12)){
-    if(typeof s.path==="string"&&/^[a-z/-]+\.md$/.test(s.path)&&Number.isSafeInteger(s.version)&&s.version>0&&!sentSkills.some(x=>x.path===s.path&&x.version===s.version))sentSkills.push({path:s.path,version:s.version});
+    if(typeof s.path==="string"&&/^[a-z/-]+\.md$/.test(s.path)&&Number.isSafeInteger(s.version)&&s.version>0&&!sentSkills.some(x=>x.path===s.path&&x.version===s.version))sentSkills.push({path:s.path,version:s.version,...(s.id?{id:s.id}:{})});
    }
   }:undefined;
   const {registry,providers}=createCloudflareProviders(this.env.AI,{syntheticOnly:true,freePlanVerified:live,generative:this.generative,capabilities:live?["routine","guard",...(advanced?["advanced"]:[])]:[],onTeachDispatch});
@@ -115,11 +122,12 @@ export class DemoOrchestration{
    // Preserve cap in older demo if rolled back. Do not modify its learning record.
    const old=await storage.get("state")||{version:1,revision:0,sessions:{},skills:{},events:[],ai:{date:"",count:0}};
    old.ai={date:q.day,count:q.used};await storage.put("state",old);return {ok:true};
-  }},registry,providers,clock:this.clock,digest:this.digest,maxCalls:limit,allowLive:live,generative:this.generative,autonomous,whiteboardVersion:this.generative&&this.env.ENABLE_FUTURE_WHITEBOARD==="true"?1:0,inputPolicy:this.generative?message=>{const intent=classify(message);return intent==="welfare"||intent==="integrity"?intent:null;}:policy,...support,assessment:markAssessment,retention:updateRetention,admission:createAdmission({teachingSlots:1,safetySlots:1}),timeoutMs:this.generative?25000:7000});
+  }},registry,providers,clock:this.clock,digest:this.digest,maxCalls:limit,allowLive:live,generative:this.generative,autonomous,whiteboardVersion:this.generative&&this.env.ENABLE_FUTURE_WHITEBOARD==="true"?1:0,inputPolicy:this.generative?message=>{const intent=classify(message);return intent==="welfare"||intent==="integrity"?intent:null;}:policy,...support,quality:autonomous?quality(bundle,fields.objectiveId||bundle.core.active?.objectiveId):null,assessment:markAssessment,retention:updateRetention,admission:createAdmission({teachingSlots:1,safetySlots:1}),timeoutMs:this.generative?25000:7000});
   const result=await engine.execute(role==="teacher"?"demo-staff":"demo-pupil",{requestId:this.requestId(),action,expectedRevision:bundle.core.revision,...fields});
+  if(autonomous&&action!=="status")receipt(bundle,result.execution?.lastTurn,sentSkills,Math.round(performance.now()-started),this.env.LOCAL_FIXTURE===true);
   if(this.teachingTraceEnabled&&action!=="status"){
    const turn=result.execution?.lastTurn;
-   this.teachingTrace=turn?.revision===result.revision?{revision:result.revision,skills:sentSkills,calls:turn.calls.filter(c=>c.dispatched===true).map(({role,model,mode,result,durationMs})=>({role,model,mode,result,durationMs})),outcome:turn.outcome?.kind||"local"}:null;
+   this.teachingTrace=turn?.revision===result.revision?{revision:result.revision,skills:sentSkills.map(({path,version})=>({path,version})),calls:turn.calls.filter(c=>c.dispatched===true).map(({role,model,mode,result,durationMs})=>({role,model,mode,result,durationMs})),outcome:turn.outcome?.kind||"local"}:null;
   }
   return result;
  }
@@ -134,12 +142,13 @@ export class DemoOrchestration{
   const l=this.lesson(id);if(!l||!["lesson","revision"].includes(mode))throw err("INVALID_LESSON");
   if(bundle.core.active?.stage==="awaiting-teacher"&&bundle.activeKey!==(mode==="revision"?"revision:":"")+id)throw err("WELFARE_REVIEW_REQUIRED");
   const k=(mode==="revision"?"revision:":"")+id;
-  if(this.generative&&bundle.activeKey&&bundle.activeKey!==k&&bundle.core.active&&bundle.core.active.stage!=="completed")throw err("COMPLETE_CURRENT_LESSON");
+  if(this.generative&&bundle.activeKey&&bundle.activeKey!==k&&bundle.core.active&&bundle.core.active.stage!=="completed"&&(!this.autonomyEnabled||bundle.learning?.teacherPause))throw err("COMPLETE_CURRENT_LESSON");
   if(l.human)return {human:true,lesson:l,activity:DATA.topics[l.topicId].fact};
   if(bundle.activeKey===k)return this.view(bundle,await this.run(bundle,"status"));
   if(bundle.core.active?.autonomous&&bundle.core.active.stage==="completed"){
-   const {stage,objectiveId,objectiveVersion,mode,correct,wrong,support}=bundle.core.active;
-   bundle.core.active={autonomous:true,stage,objectiveId,objectiveVersion,mode,correct,wrong,support,used:[]};
+   keepAttempt(bundle);
+   const {stage,objectiveId,objectiveVersion,mode,correct,wrong,support,proof}=bundle.core.active;
+   bundle.core.active={autonomous:true,stage,objectiveId,objectiveVersion,mode,correct,wrong,support,...(proof?{proof:{...proof,checks:[],strategies:[],reviews:[]}}:{}),used:[]};
    bundle.core.lastFeedback={source:"deterministic-policy",text:"Completed",sourceIds:[]};
   }
   if(bundle.activeKey&&bundle.core.active){bundle.archived[bundle.activeKey]={active:bundle.core.active,feedback:bundle.core.lastFeedback};}

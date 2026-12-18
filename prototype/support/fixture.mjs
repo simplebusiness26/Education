@@ -4,7 +4,7 @@ import worker,{PupilState} from "../src/worker.js";
 export function fixture({workerFlagsOnly=false,workerBindingOnly=false,whiteboard=false,autonomous=false}={}){
  const data=new Map(),calls=[];
  const storage={get:async k=>structuredClone(data.get(k)),put:async(k,v)=>data.set(k,structuredClone(v))};
- const env={...(autonomous?{ENABLE_FUTURE_AUTONOMY:"true"}:{}),...(whiteboard||autonomous?{ENABLE_FUTURE_WHITEBOARD:"true"}:{}),ENABLE_FUTURE_AI:"true",DEMO_FREE_PLAN_VERIFIED:"true",FUTURE_DAILY_UNITS:"80",FUTURE_VERIFIED_DAY:new Date().toISOString().slice(0,10),
+ const env={LOCAL_FIXTURE:true,...(autonomous?{ENABLE_FUTURE_AUTONOMY:"true"}:{}),...(whiteboard||autonomous?{ENABLE_FUTURE_WHITEBOARD:"true"}:{}),ENABLE_FUTURE_AI:"true",DEMO_FREE_PLAN_VERIFIED:"true",FUTURE_DAILY_UNITS:"80",FUTURE_VERIFIED_DAY:new Date().toISOString().slice(0,10),
  AI:{async run(model,{messages}){
   const system=messages[0].content;
   if(model.includes("guard"))return {response:"safe"};

@@ -1,3 +1,6 @@
+import {publicPlan,planFor} from "../../orchestration/src/learning-proof.mjs";
+import {teaching,keepAttempt,routeWelfare,quality} from "./evidence.js";
+import {periods} from "./continuity.js";
 import {initial,preview,validateActivity} from "../public/investigation.mjs";
 import {recall} from "./syllabus.js";
 import {DemoOrchestration} from "./orchestration-adapter.js";
@@ -26,13 +29,28 @@ export class FutureSession extends DemoOrchestration{
     const core=b.core,bytes=()=>new TextEncoder().encode(JSON.stringify(core.receipts)).length;
     while(core.receiptOrder.length&&bytes()>64000)delete core.receipts[core.receiptOrder.shift()];
    }
+   routeWelfare(b,this.clock());
+   if(b.core.active?.stage!=="awaiting-teacher"&&b.core.active?.proof?.failures>=3)this.notify(b,"uncertain",3,"A teacher needs to check the outstanding step.");
    return store.put(stateKey,b);
   };
 
  }
+ async load(){
+  const b=await super.load();
+  // In-progress autonomous V1 attempts get a conservative gate without resetting old achievements.
+  for(const a of [b.core.active,...Object.values(b.archived).map(x=>x.active)]){
+   if(a?.autonomous&&!a.proof&&["guided","independent","paused"].includes(a.stage)){
+    const t=topics[a.objectiveId];
+    a.proof=planFor({...t,sources:[{id:"lesson-reference",excerpt:t.fact}],version:a.objectiveVersion},this.clock(),quality(b,t.id));
+    a.proof.id="migrated-"+a.questionId;
+    a.proof.required="any";
+   }
+  }
+  return b;
+ }
  context(b,t){
   const m=memory(b);
-  return {...(this.autonomyEnabled?recall(b,t,this.clock()):{}),...preferences(b,t),adjustments:this.profile.adjustments,prior:m.prior,review:m.cue,
+  return {teacher:teaching(b,t),...(this.autonomyEnabled?recall(b,t,this.clock()):{}),...preferences(b,t),adjustments:this.profile.adjustments,prior:m.prior,review:m.cue,
    nextStep:m.task?.id,observations:recommendation(b,t)};
  }
  notify(){}
@@ -75,24 +93,51 @@ export class FutureSession extends DemoOrchestration{
    }
    if(v.questionType==="open"&&v.question){v.reflection=v.question;v.question=null;v.index=null}
   }
-  if(v.complete)v.feedback="Lesson complete. You showed "+t.title.toLowerCase()+" independently. "+t.fact;
+  if(active.proof){
+   const p=active.proof;
+   v.proof={...publicPlan(p),canCheck:v.stage==="guided"&&!v.pendingContinuation&&!p.pending&&!p.failures&&!m.task&&!p.gap,item:active.questionId,required:p.required,teacher:teaching(b,t)};
+   if(v.proof.review||v.proof.needsHelp||v.proof.summary&&v.stage==="independent"){
+    Object.assign(v,{index:null,question:null,options:[],workspace:null,activity:null,diagram:null,reflection:null});
+   }
+   if(v.complete){
+    const i=periods.findIndex(x=>x.id===v.lessonId),next=i<0?null:periods.slice(i+1).find(x=>b.archived[x.id]?.active.stage!=="completed");
+    v.feedback=p.feedback+" "+t.fact+(next?" Next on your timetable · "+next.subject+" — "+next.title+".":"");
+   }
+  }else if(v.complete)v.feedback="Lesson complete. You showed "+t.title.toLowerCase()+" independently. "+t.fact;
   return v;
  }
  async start(b,id,mode){
   if(typeof id!=="string"||!this.lesson(id))fail("INVALID_LESSON");
   const l=this.lesson(id),t=topics[l.topicId];
   if(b.activeKey!==id&&!l.human){
+   const m=memory(b);
+   if(b.core.active?.proof)b.core.active.savedLearning={task:m.task,temporary:m.temporary,prior:m.prior,cue:m.cue,explaining:m.explaining,pending:m.pending};
    prepare(b,t,this.clock());
    if(this.autonomyEnabled&&!memory(b).assignments.length)memory(b).task=null;
-   if(b.archived[id])memory(b).task=null;
+   if(b.archived[id]){
+    m.task=null;
+    if(b.archived[id].active.savedLearning)Object.assign(m,b.archived[id].active.savedLearning);
+   }
   }
   const fresh=b.activeKey!==id&&!b.archived[id];
   const v=await super.start(b,id,mode);
   if(!v.human){
+   delete b.restartSeed;
+   if(fresh&&b.core.active.proof&&v.stage==="guided"&&!v.activity&&v.question)b.core.active.opening=v.opening=true;
    if(fresh&&!b.core.active.autonomous&&v.stage==="guided")b.core.active.opening=v.opening=true;
    await this.persist(b);
   }
   return v;
+ }
+ async restart(b,body){
+  exact(body,"sessionId revision");
+  const a=b.core.active;
+  if(!a?.autonomous||!this.autonomyEnabled||body.sessionId!==b.activeKey||body.revision!==b.core.revision||
+   !["guided","independent","completed"].includes(a.stage)||a.proof?.pending||memory(b).teacherPause||a.proof?.failures>=3)fail("LESSON_PAUSED");
+  keepAttempt(b);
+  b.restartSeed=a.proof?.strategies?.slice(-8)||[];
+  b.core.active=null;b.activeKey=null;
+  return this.start(b,body.sessionId,"lesson");
  }
  async local(b){
   b.core.revision++;
@@ -127,13 +172,14 @@ export class FutureSession extends DemoOrchestration{
   const source=a.generatedSource;
   const result=await this.run(b,"answer",{questionId:q.id,answer:state,deferContinuation:true});
   const correct=result.execution.outcome.correct;
-  recordAttempt(b,t,{correct,independent:false,assisted:true,difficulty:q.difficulty,delayed:false,source,kind:"activity"},this.clock());
+  recordAttempt(b,t,{proofId:a.proof?.id,turnRevision:revision,correct,independent:false,assisted:true,difficulty:q.difficulty,delayed:false,source,kind:"activity"},this.clock());
   m.cue=null;
   if(!correct&&b.core.active.wrong>=2)this.notify(b,"misconception",b.core.active.wrong);
   await this.persist(b);
   return this.display(b);
  }
  async action(b,path,body){
+  if(path==="restart")return this.restart(b,body);
   if(path==="activity")return this.investigation(b,body);
   if(b.core.active?.autonomous&&!this.autonomyEnabled&&!["help","human-help"].includes(path))fail("LESSON_PAUSED");
   if(!b.core.active||body.sessionId!==b.activeKey||body.revision!==b.core.revision)fail("STALE_REVISION");
@@ -147,6 +193,15 @@ export class FutureSession extends DemoOrchestration{
   }
   delete a.localReply;
   if(a.pendingNext&&["answer","workspace"].includes(path))fail("CONTINUATION_REQUIRED");
+  if(path==="check-ready"){
+   exact(body,"sessionId revision");
+   if(!a.proof||a.stage!=="guided"||a.pendingNext||a.proof.pending||a.proof.failures||m.task||a.proof.gap||m.teacherPause)fail("INVALID_COMMAND");
+   a.opening=false;a.stage="independent";a.pendingNext={reason:"prior-knowledge-check",correct:false};
+   // No click-based evidence. The same independent gate still applies.
+   await this.run(b,"continue");
+   await this.persist(b);
+   return this.display(b);
+  }
   if(path==="workspace"){
    a.opening=false;
    exact(body,"sessionId revision action");
@@ -159,7 +214,16 @@ export class FutureSession extends DemoOrchestration{
    m.redirects=0;
    return this.local(b);
   }
-  if(path==="answer"){
+  if(path==="proof"){
+   exact(body,"sessionId revision index choice working");
+   if(!a.proof||a.stage!=="independent"||a.pendingNext||typeof body.choice!=="string"||body.choice.length>350||
+     typeof body.working!=="string"||!body.working.trim()||body.working.length>300||body.index!==a.questionId)fail("INVALID_ANSWER");
+   const result=await this.run(b,"help",{submission:true,message:body.working,questionId:body.index,final:body.choice});
+   const p=b.core.active.proof;
+   if(p.pending&&b.core.active.stage!=="awaiting-teacher")this.notify(b,"uncertain",1,"Check submitted working or summary against the objective.");
+   if(result.execution.outcome.answerAccepted)recordAttempt(b,t,{proofId:p.id,turnRevision:body.revision,correct:result.execution.outcome.correct,
+    method:p.checks.at(-1)?.method,independent:true,assisted:false,kind:"working",source:a.generatedSource,delayed:p.checks.at(-1)?.delayed},now);
+  }else if(path==="answer"){
    exact(body,"sessionId revision index choice"+(body.deferContinuation===true?" deferContinuation":""));
    a.opening=false;
    if(["activity","open","dialogue"].includes(a.generatedQuestion?.type)||m.task||body.index!==a.questionId||typeof body.choice!=="string")fail("INVALID_ANSWER");
@@ -171,7 +235,7 @@ export class FutureSession extends DemoOrchestration{
    const correct=markAssessment(q,body.choice).correct;
    m.explaining=!correct;m.cue=correct?null:a.autonomous?"Let’s check the reasoning together.":errorCue(q,body.choice);
    await super.action(b,path,body);
-   recordAttempt(b,t,{correct,independent,assisted:!independent,difficulty:q.difficulty,delayed,
+   recordAttempt(b,t,{proofId:a.proof?.id,turnRevision:body.revision,correct,independent,assisted:!independent,difficulty:q.difficulty,delayed,
     source:a.generatedSource,kind:q.type,detail:m.cue},now);
    m.redirects=0;
    if(!correct){
@@ -188,6 +252,7 @@ export class FutureSession extends DemoOrchestration{
     await super.action(b,"human-help",body);
    }else{
     const note=change(b,t,msg,this.profile);
+    if(/\b(more formal|formal tone)\b/i.test(msg))(b.supportStyle??={}).formal=true;
     // Local concern wins even if the same message also contains a diversion.
     const concern=/\b(?:unsafe at home|not safe|feel unsafe|someone (?:is hurting|hurt|hit) me|scared to go home|being hurt|abuse|suicid\w*|hurt myself|kill myself)\b/i.test(msg);
     // Normalise only for local classification. No disclosure text goes to inference.

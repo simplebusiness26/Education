@@ -12,7 +12,7 @@ http.createServer(async(req,res)=>{
   }
   const path=req.url==="/"?"/index.html":req.url;
   if(!/^\/[\w-]+\.(m?js|html|css)$/.test(path))throw Error();
-  const file=await readFile((["/test.html","/autonomy.html"].includes(path)?"support":"public")+path,"utf8");
+  const file=await readFile((["/test.html","/autonomy.html","/visual-check.html"].includes(path)?"support":"public")+path,"utf8");
   res.setHeader("Content-Type",/\.m?js$/.test(path)?"text/javascript":path.endsWith(".css")?"text/css":"text/html");
   res.end(file.replace("<body>",'<body><strong>LOCAL MODEL FIXTURE · no hosted AI</strong>').replaceAll("Verified live AI response","Fixture response").replaceAll("Future · live AI test","Future fixture"));
  }catch{res.writeHead(404);res.end()}
