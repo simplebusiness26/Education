@@ -709,3 +709,8 @@ Jamie approved the Buddy Scheme pilot and dyslexia wording. Saved and verified i
 
 ### 18 December 2026 — founder wording options
 Verified both versions of the dyslexia paragraph in the meeting-pack README. Jamie and Callum will choose the final wording together. Nothing sent externally.
+
+### 2026-12-18 19:49 UTC — dot-q1-q11-independent-acceptance-01
+- Craig asked Dot to complete its build-plan role. In progress; acknowledges PR #24 and the canonical handover.
+- Candidate: `8acc23de791f95bbbda8c4e0c0f7b5c1b56f63d5`. Scope: independent native, packaging, browser and hosted synthetic acceptance; investigate and safely repair defects in isolation. No production change or spend. Current phase still requires separate release authorisation.
+- No independent test results yet. Will record actual evidence and gaps at the next checkpoint.
