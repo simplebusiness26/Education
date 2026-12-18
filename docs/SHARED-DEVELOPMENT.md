@@ -668,3 +668,7 @@ Latest 00:44 UK. Exact previous full guard ClipMine 25c235d6bb1d40d54f81e4b5e0a6
 
 ### 2026-12-18 — meeting pack checklist
 - Founder requested a persistent record of remaining meeting documents. Added and read back [meeting-pack checklist](meeting-pack/README.md) on main. Pending: commercial model, detailed school pilot proposal with evaluation scorecard, meeting presentation. Product vision remains on hold. Existing eight documents unchanged. No code, inference, deployment, cost or active development assignment changes. Next: prepare pending documents only on founder instruction.
+
+### 2026-12-18 — dashboards and safeguarding planning
+- Jamie requested one future coordinated build and one Dot acceptance run. Added the package to [BUILD-PLAN.md](BUILD-PLAN.md) on main at 4b50c8b5. External privacy assessment remains separate. Existing safeguards and release conditions remain in force.
+- Verified exact plan contents by GitHub readback. Documentation only. No application tests, deployment or Dot run started. Callum initiates when ready.
