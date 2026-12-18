@@ -700,3 +700,6 @@ Craig explicitly authorised implementation and coordination of the complete foun
 
 ### 18 December 2026 — meeting pack input
 Jamie’s proposed home pilot, conditional county-wide access and £X monthly placeholder recorded and verified in the meeting-pack README. Reconcile with section 06 before presentation. Documentation only. No deployment, spend or external message.
+
+### 18 December 2026 — pilot sequence
+Jamie confirmed home learning for children awaiting Year 7 places leads the meeting. Verified the pack README and section 06 distinguish wider home access from an optional subsequent Year 7 classroom trial. Documentation only. No pilot or spending approved.
