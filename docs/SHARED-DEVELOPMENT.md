@@ -720,3 +720,8 @@ Verified both versions of the dyslexia paragraph in the meeting-pack README. Jam
 - Node 24.24.0: 147 passed, no failures or skips. Persistence fixture: 96 automated periods, 4 supervised, zero errors; peak bundle 432,440 bytes, core receipts 63,888 bytes. Rewritten offline handler loads; 43 files, 31 modules and 16 browser assets. No production upload/migration claim.
 - Independent Chromium fixtures: four fictional-pupil journeys and all 12 semantic visuals at 320, 390, 430 and 768 CSS px. Keyboard changed the simulation; emulated touch changed the slider too. Not a physical iPhone or assistive-technology test.
 - Isolated hosted AI sampling triggered via ClipMine `a60040474d0a1dd1f61e2d41f962af0f52db7bb3`; the runner cannot upload/promote or write production storage. Billing, quota, model admission and exact candidate receipts pending. Remaining: full hosted journeys, educational review and release decision. No paid change or real records.
+
+### 2026-12-18 20:09 UTC — dot-q1-q11-independent-acceptance-03
+- Production health still showed `73e62daf1f0c228845cafd9d636bd4ff2b2990a3`, Future enabled. No production changes.
+- ClipMine read-only diagnostic `06b58a8b5efcbaa6a46e74dc2d702dc44294026c` reconciled the original isolated probe `a60040474d0a1dd1f61e2d41f962af0f52db7bb3`: Cloudflare build `2c76c0e3-397c-4f57-9903-c7abd16dc66b` stopped/success; no exact hosted receipt recoverable, and the original runner lacked forwarding. No AI acceptance claim.
+- One bounded isolated retest `5dd40774b79e6480ac42b0f9ad079a4371215bdf` restores receipt forwarding and rechecks actual free entitlement/headroom and model admission before sampling. No production storage, upload or promotion. Await exact receipt; no repeat if ambiguous.
