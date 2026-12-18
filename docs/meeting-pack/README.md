@@ -2,6 +2,12 @@
 
 Exploratory meeting with Councillor Sam Raby. Status updated 18 December 2026. Document completion does not mean implemented or independently assured compliance.
 
+## Lead proposal — bridging the gap at home
+
+For six weeks, offer 30 children waiting at home for a Year 7 place a way to keep learning with a supervising teacher and a separate safeguarding contact. Explore with West Sussex who could provide both roles and backup cover. Our team would provide the technology. Children who start school during the pilot would receive a teacher-reviewed learning handover.
+
+If the pilot works, explore wider access for children still waiting. Separately, interested schools could try the approach in Year 7 classrooms. Section 06 describes that optional next step. Each expansion needs its own review and agreement.
+
 ## Original checklist
 
 - [x] 01 — [Educational evidence](01-educational-evidence.md)
