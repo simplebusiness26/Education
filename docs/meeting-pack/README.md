@@ -8,8 +8,8 @@ Exploratory meeting with Councillor Sam Raby. Status updated 18 December 2026. D
 - [ ] 02 — Product vision — ON HOLD by founder instruction; do not draft until authorised.
 - [x] 03 — [Government policy alignment](03-government-policy-alignment.md)
 - [x] 04 — [Safeguarding and compliance](04-safeguarding-and-compliance.md)
-- [ ] 05 — Commercial model — PENDING creation: development and operating costs, per-pupil economics, funding, pricing options, financial sustainability; distinguish estimates from measurements.
-- [ ] 06 — Detailed school pilot proposal and evaluation scorecard — PENDING creation: 30 supervised real pupils, duration and timetable to agree, educational objectives, staff supervision, baseline/follow-up, safety, accessibility, workload, costs, measurable success/stop criteria and conditional expansion to 180+ Year 7 pupils for one full term.
+- [x] 05 — [Commercial model](05-commercial-model.md) — completed research-based planning draft; costs, funding, pricing and financial scenarios; estimates not approved spend.
+- [x] 06 — [Detailed school pilot proposal and evaluation scorecard](06-school-pilot-proposal.md) — completed research-based draft; proposed six weeks, 30 pupils, 18 scorecard measures, conditional 180+ term.
 - [ ] 07 — Meeting presentation — PENDING creation: consolidate approved documents, adult-facing synthetic prototype demonstration, limitations, proposed pilot and meeting request. No claims of endorsement, compliance or efficacy.
 
 ## Completed supporting documents
@@ -22,7 +22,7 @@ Exploratory meeting with Councillor Sam Raby. Status updated 18 December 2026. D
 
 ## Recommended remaining sequence
 
-Detailed school pilot proposal and scorecard first, then commercial model, then product vision only if founder releases hold, then meeting presentation. Pending means not yet created/finalised, not work running in the background. Update this checklist when documents are saved and verified.
+05 and 06 saved and verified 18 December 2026; school/founder approval of assumptions and independent evidence remain open. Remaining: product vision only if founder releases hold, then meeting presentation. Presentation remains pending; no background creation. Update this checklist when documents are saved and verified.
 
 ## Boundaries
 
