@@ -183,3 +183,24 @@ body:not(.teaching) header{background:white}
 
 /* Optional diagnostics remain visually subordinate to the pupil's lesson. */
 .teaching-trace:not([open]){background:transparent;border:0;padding:.15rem 0;margin:.55rem 0 0;color:#64748b}.teaching-trace:not([open]) summary{font-weight:400;font-size:.75rem}
+
+.semantic{max-width:100%;margin:.9rem 0;padding:.85rem;background:white;border:1px solid #bccee0;border-radius:14px;overflow-wrap:anywhere}
+.semantic svg{display:block;width:100%;max-width:390px;margin:auto;max-height:none;height:auto}
+.semantic input[type=range]{display:block;width:100%;min-height:44px}
+.semantic ol{padding-left:1.5rem}
+.semantic strong{display:block;color:#104c67}
+.semantic output{font-weight:700}
+#supportPreferences[open],#picker[open]{background:white;position:relative;z-index:2;padding:.7rem;border:1px solid var(--line);border-radius:12px}
+#supportPreferences select,textarea,#case select,#case input{display:block;box-sizing:border-box;font:inherit;min-height:44px;padding:.5rem;width:100%;border:1px solid #859ab3;border-radius:10px;background:white;color:#123}
+#case label{font-weight:600}
+#case,#case section,#case article,#case summary,.profile-card{min-width:0;overflow-wrap:anywhere}
+#case .panel{margin:1rem 0}
+#case summary{font-size:1rem}
+#case small,.activity small{display:block;color:#364f69}
+#case li{margin-block:.35rem}
+#case .record{padding:.7rem;border-left:4px solid #07776b}
+#assessment form:has(textarea){display:block}
+#assessment textarea{margin:.5rem 0;min-height:5rem}
+#thread math{font-size:1.3em;margin-inline:.14rem}
+#thread h4{margin:.65rem 0}
+@media(prefers-reduced-motion:no-preference){.semantic circle{transition:cx .17s linear}}

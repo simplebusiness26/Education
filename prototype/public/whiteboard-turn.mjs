@@ -1,4 +1,5 @@
 // This is a presentation boundary, not a substitute for server academic/safety checks.
+import {normalSemantic,renderSemantic} from "./semantic.mjs";
 import {validateWhiteboard, renderWhiteboard} from "./generative-whiteboard.mjs";
 const CHECKED = new Set(["live-checked","fixture-checked"]);
 const LEGACY = new Set(["bar","circle","grid","objects","number-line"]);
@@ -6,6 +7,7 @@ const LEGACY = new Set(["bar","circle","grid","objects","number-line"]);
 export function normalizeDiagram(d) {
   if(d==null)return null;
   if(typeof d!=="object"||Array.isArray(d))throw new TypeError("Unsupported diagram");
+  if(d.version===2)return normalSemantic(d);
   if(Object.hasOwn(d,"version")){
     // Match the tighter server-side limits, even on a recovered browser card.
     if(JSON.stringify(d).length>6000)throw new TypeError("Diagram too large");
@@ -29,6 +31,7 @@ export function checkedTeachingDiagram(turn) {
 export function appendTeachingDiagram(host,diagram,drawLegacy) {
   const d=normalizeDiagram(diagram);
   if(!d)return;
+  if(d.version===2)return renderSemantic(host,d);
   if(d.version===1){
     const figure=renderWhiteboard(host,d);
     figure.className="generated-whiteboard";
@@ -43,7 +46,7 @@ export function appendTeachingDiagram(host,diagram,drawLegacy) {
   return visual;
 }
 export function diagramDescription(d) {
-  return d?.version===1?d.title+". "+d.description:"";
+  return d?.version===1||d?.version===2?d.title+". "+d.description:"";
 }
 // Keep checked diagram snapshots separate from card text, so captions do not duplicate on reload.
 export function recoverCards(raw,revision) {

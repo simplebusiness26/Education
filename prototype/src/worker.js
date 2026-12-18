@@ -1,3 +1,4 @@
+import {support,about} from "./evidence.js";
 import {loadSkillRegistry,skillView,changeSkillRegistry,editorEnabled,editorAuthorized} from "./teaching-skill-registry.js";
 import {ReviewedSession} from "./interventions.js";
 import {practice} from "./continuity.js";
@@ -53,6 +54,32 @@ export class PupilState {
     }
    }:null;
    const futureEnv=routedFutureEnv(grant,this.env,run);
+   if(path==="/api/future/support"||path==="/api/future/about"){
+    try{
+     if(u.search||method!=="POST"||req.headers.get("Origin")!==u.origin||!/^application\/json(?:;|$)/i.test(req.headers.get("Content-Type")||""))return bad("Same origin required",403);
+     const raw=await req.text();if(raw.length>2048)return bad("Request too large",413);
+     const body=JSON.parse(raw),storage=this.ctx.storage,token=req.headers.get("X-Demo-Access");
+     let session=req.headers.get("X-Demo-Session"),profile=getProfile(req.headers.get("X-Demo-Profile")),grant;
+     if(token){
+      if(session||!profile||!/^[-a-f0-9]{36}$/.test(token)||path!=="/api/future/support")return bad("Scope denied",403);
+      const digest=await this.demo.digest(token);
+      if(body.action==="redeem"){
+       const invitation=await storage.get("invitation:"+digest);
+       if(!invitation||invitation.expiry<=Date.now()||invitation.pupil!==profile.id)return bad("Invitation unavailable",403);
+       const access=crypto.randomUUID();
+       await storage.put("invitation:"+digest,null);
+       await storage.put("grant:"+await this.demo.digest(access),{...invitation,expiry:Date.now()+3600000});
+       return json({access});
+      }
+      grant=await storage.get("grant:"+digest);session=grant?.session;
+     }
+     if(!profile||!/^[a-f0-9]{32}$/.test(session||""))return bad("Scope denied",403);
+     const f=new ReviewedSession(storage,this.env,session,profile),b=await f.load();
+     if(path.endsWith("/about"))return json(await about(f,b));
+     const owner=!token&&req.headers.get("X-Demo-View")==="teacher-v1";
+     return json(await support(f,b,body,token?grant:{role:"pupil"},owner));
+    }catch{return bad("Access denied or record changed. Refresh the demo.",403)}
+   }
    const session=req.headers.get("X-Demo-Session"),profile=getProfile(req.headers.get("X-Demo-Profile"));
    if(!profile||!/^[a-f0-9]{32}$/.test(session||""))return bad("Select a synthetic pupil.",403);
    if(path==="/api/future/teaching-skills"){
@@ -88,7 +115,7 @@ export class PupilState {
     const raw=await req.text();if(raw.length>4096)return bad("Request too large",413);
     const body=JSON.parse(raw);if(!body||typeof body!=="object"||Array.isArray(body))return bad("Invalid request");
     if(path==="/api/future/start"){requested=body.lessonId;return json(await future.start(b,requested,"lesson"));}
-    if(["/api/future/activity","/api/future/workspace","/api/future/answer","/api/future/help","/api/future/human-help","/api/future/resume","/api/future/continue"].includes(path))return json(await future.action(b,path.slice("/api/future/".length),body));
+    if(["/api/future/proof","/api/future/restart","/api/future/activity","/api/future/workspace","/api/future/answer","/api/future/help","/api/future/human-help","/api/future/resume","/api/future/continue"].includes(path))return json(await future.action(b,path.slice("/api/future/".length),body));
     return bad("Not found",404);
    }catch(e){
     if(e.code==="ANSWER_FORMAT")return json({error:"Enter the missing top number, or the whole fraction with the denominator shown.",outcome:{kind:"local",code:"answer-format",retryable:true}},422);
@@ -139,6 +166,7 @@ export default {async fetch(request,env){
   if(request.method==="POST"&&request.headers.get("Origin")&&request.headers.get("Origin")!==url.origin)return bad("Cross-origin write denied",403);
   const target=env.PUPIL_STATE.get(env.PUPIL_STATE.idFromName("public-investor-demo-v2"));
   if(!url.pathname.startsWith("/api/future/"))return target.fetch(request);
+  if(["/api/future/support","/api/future/about"].includes(url.pathname))return target.fetch(request);
   if(!getProfile(request.headers.get("X-Demo-Profile"))||!/^[a-f0-9]{32}$/.test(request.headers.get("X-Demo-Session")||""))return bad("Select a synthetic pupil.",403);
   if(url.pathname==="/api/future/teaching-skills")return target.fetch(request);
   if(!futureEnabled(env)){

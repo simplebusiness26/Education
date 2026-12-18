@@ -72,7 +72,7 @@ test("duplicate concurrent submissions record one assisted mark then a distinct 
  assert.equal(independent.stage,"independent");assert.ok(!independent.activity&&!independent.diagram);
  assert.equal(independent.question,"Calculate (4 * 4)");
  const completed=await f.api("answer",{...fields(independent),index:independent.index,choice:"16"});
- assert.ok(completed.complete&&completed.dueAt);
+ assert.ok(!completed.complete&&completed.dueAt);assert.equal(completed.proof.focus,"transfer");
  const e=(await f.api("state")).progress.skills["science-graphs"];
  assert.equal(e.independent,1);assert.equal(e.assisted,1);
  assert.equal((await f.api("activity",body)).attempts,2);

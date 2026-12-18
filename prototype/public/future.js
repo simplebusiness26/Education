@@ -1,3 +1,4 @@
+import {about,blocks,preferences,supportRequest,evidenceForm} from "./lesson-tools.mjs";
 import {mountActivity} from "./activity-view.mjs";
 import {checkedTeachingDiagram,appendTeachingDiagram,diagramDescription,recoverCards} from "./whiteboard-turn.mjs";
 const el=id=>document.getElementById(id);
@@ -10,7 +11,7 @@ let available=[],completed=new Set();
 let readAfterRender=false;
 let controller,follow=true,lastTurn="",pendingBubble;
 const thread=el("thread"),log=el("conversation"),notice=el("progressNote");
-const scope=()=>[session,profile?.id,lesson?.id].join("/");
+const scope=()=>[session,profile?.id,lesson?.id,lesson?.proof?.id].filter(Boolean).join("/");
 function latest(){
  follow=true;el("jump").hidden=true;
  thread.scrollTop=thread.scrollHeight;
@@ -54,7 +55,7 @@ const request=async(path,body)=>{
 el("stopWait").onclick=()=>controller?.abort();
 function lock(value){
  busy=value;
- for(const id of ["assessment","helpForm","futureProfiles","options","picker"])el(id).inert=value;
+ for(const id of ["assessment","helpForm","futureProfiles","options","picker","supportPreferences"])el(id).inert=value;
  for(const id of ["backToProfiles","openLesson","nextLesson","pauseLesson","home","speak"])el(id).disabled=value;
  el("stopWait").hidden=!value;
  if(value)el("assessment").setAttribute("aria-busy","true");else el("assessment").removeAttribute("aria-busy");
@@ -365,7 +366,9 @@ function appendTeachingTrace(turn,s){
 function render(s){
  lesson=s;el("assessment").replaceChildren();el("helpForm").hidden=true;el("nextLesson").hidden=true;el("pauseLesson").hidden=true;
  el("options").hidden=true;el("options").open=false;el("speak").textContent="Read aloud";el("speak").hidden=true;
- el("picker").hidden=!!s&&!s.complete&&!s.human;el("picker").open=false;
+ el("picker").hidden=!!s&&!s.complete&&!s.human&&(!s.proof||s.teacherPause);
+ el("restart").hidden=!s?.proof||s.stage==="paused"||s.proof.review||s.proof.needsHelp;
+ el("supportPreferences").hidden=!!s?.welfarePause;el("picker").open=false;
  el("startCard").hidden=!!s;thread.hidden=!s;
  if(!s){suggest();return;}
  el("futureTitle").textContent=profile.name+" · "+(s.title||s.lesson.title);
@@ -408,13 +411,23 @@ function render(s){
  const identity=scope()+"/"+s.revision;
  if(lastTurn!==identity||!log.childElementCount){
  lastTurn=identity;
- const turn=node("div",null,"activity");turn.append(node("strong","Tutor"));
+ const turn=node("div",null,"activity");turn.append(node("strong",s.proof?s.proof.teacher.name+" · AI "+s.subject+" teacher":"Tutor"));
+ if(s.proof){
+  const p=s.proof;
+  if(!s.attempts&&!s.complete&&!s.welfarePause&&!log.childElementCount){
+   turn.append(node("h3","Welcome, "+profile.name+"."),node("p","Today we’ll explore "+s.title.toLowerCase()+". "+p.criteria.method+"."));
+   if(p.kind!=="lesson")turn.append(node("small",p.kind==="restart"?"New attempt · previous evidence saved":"Revision · earlier achievements saved"));
+  }
+  if(!s.complete&&p.focus)turn.append(node("small","Working towards · "+p.criteria[p.focus]));
+  if(p.feedback&&p.feedback!==s.feedback&&!s.complete&&s.outcome?.kind!=="policy")turn.append(node("p",p.feedback,"cue"));
+ }
  if(s.cue)turn.append(node("p",s.cue,"cue"));
- if(s.opening&&s.outcome?.kind!=="service"&&s.outcome?.kind!=="policy"){
+ if(!s.proof&&s.opening&&s.outcome?.kind!=="service"&&s.outcome?.kind!=="policy"){
   turn.append(node("h3","Let’s get started, "+profile.name+"."));
  }
  const text=s.feedback||"";
- if(s.plan?.pace==="short"||s.plan?.scaffold==="steps"){
+ if(s.proof)blocks(turn,text);
+ else if(s.plan?.pace==="short"||s.plan?.scaffold==="steps"){
   const list=node("ul");for(const line of text.split(/(?<=[.!?])\s+/))list.append(node("li",line));turn.append(list);
  }else turn.append(node("p",text));
  if(s.feedbackSource==="fixture-checked")turn.append(node("small","Local fixture"));
@@ -439,6 +452,12 @@ function render(s){
   const b=node("button","Continue from saved answer");
   b.onclick=()=>run(()=>advance(s));el("assessment").append(b);return;
  }
+ const proofSubmit=(choice,working)=>run(async()=>{
+  const next=await request("future/proof",{sessionId:s.id,revision:s.revision,index:s.proof.item,choice,working});
+  show(next);
+  if(next.pendingContinuation&&next.outcome?.code==="continuation-required")await advance(next);
+ });
+ if(evidenceForm(el("assessment"),s,proofSubmit))return;
  if(s.opening){
   readAfterRender=s.plan?.methods?.includes("spoken")||s.plan?.format==="spoken";
   const b=node("button","I’m ready");
@@ -460,7 +479,17 @@ function render(s){
  }
  if(s.workspace)workspace(s,el("assessment"));
  if(s.question){const a=el("assessment");a.append(node("h3",s.stage==="independent"?"Independent check":"Try this"));a.append(node("p",s.question));const draftKey=scope()+"/answer/"+s.index+"/"+s.questionType;
- const submit=answer=>run(async()=>{
+ let working;
+ if(s.proof&&s.stage==="independent"&&s.proof.focus!=="concept"){
+  const label=node("label","Show your method"+(s.proof.required!=="any"?" · "+s.proof.required:""));
+  working=node("textarea");working.maxLength=300;working.rows=3;
+  working.placeholder="Explain your steps or separate calculations with ;";
+  label.append(working);a.append(label,node("small","If you used paper, type the steps here. Your teacher can review another valid method."));
+ }
+ const submit=answer=>{
+  if(working?.value.trim())return proofSubmit(answer,working.value);
+  if(working){working.focus();status("Show a step or explain how you worked it out.");return}
+  return run(async()=>{
   mine(answer);
   const next=await request("future/answer",{sessionId:s.id,revision:s.revision,index:s.index,choice:answer,deferContinuation:true});
   sessionStorage.removeItem(draftKey);
@@ -469,7 +498,7 @@ function render(s){
    pendingBubble=null;
    await advance(next);
   }
- });
+ })};
  if(s.interaction?.kind==="fraction-selection"){const parts=s.interaction.parts,selected=new Set(JSON.parse(sessionStorage.getItem(draftKey)||"[]")),board=node("div",null,"choices"),counter=node("p",selected.size+" of "+parts+" selected");board.setAttribute("role","group");board.setAttribute("aria-label","Select equal parts");for(let i=0;i<parts;i++){const b=node("button","Part "+(i+1));b.type="button";b.setAttribute("aria-pressed",String(selected.has(i)));b.onclick=()=>{if(selected.has(i))selected.delete(i);else selected.add(i);b.setAttribute("aria-pressed",String(selected.has(i)));sessionStorage.setItem(draftKey,JSON.stringify([...selected]));counter.textContent=selected.size+" of "+parts+" selected";};board.append(b);}const send=node("button","Send my answer");send.onclick=()=>submit(selected.size+"/"+parts);a.append(board,counter,send);}else if(s.options?.length){const send=node("button","Send my answer");send.disabled=true;for(const option of s.options){const b=node("button",option);b.onclick=()=>{for(const x of a.querySelectorAll("button[aria-pressed]"))x.setAttribute("aria-pressed","false");b.setAttribute("aria-pressed","true");send.disabled=false;sessionStorage.setItem(draftKey,String(s.options.indexOf(option)));send.onclick=()=>submit(option)};b.setAttribute("aria-pressed","false");a.append(b);if(sessionStorage.getItem(draftKey)===String(s.options.indexOf(option)))b.onclick();}a.append(send);}else{const form=node("form"),input=node("input");input.value=sessionStorage.getItem(draftKey)||"";
  input.oninput=()=>{if(/^[0-9.,+% /−-]{0,40}$/.test(input.value))sessionStorage.setItem(draftKey,input.value);else sessionStorage.removeItem(draftKey)};
  input.required=true;input.maxLength=40;input.setAttribute("aria-label","Your answer");const b=node("button","Send my answer");form.append(input,b);form.onsubmit=e=>{e.preventDefault();submit(input.value)};a.append(form);}}
@@ -503,6 +532,13 @@ async function open(id){
  el("futureTitle").focus();
 }
 async function choose(p){if(!enabled){status("Future teaching is not activated. Classic remains available.");return;}profile=p;const state=await request("future/state");
+ const panel=el("supportPreferences");panel.open=false;
+ panel.replaceChildren(node("summary","My support and goals"));
+ panel.ontoggle=()=>{
+  if(panel.open&&panel.childElementCount===1)preferences(panel,session,p,body=>run(async()=>{
+   await supportRequest(session,p,body);await choose(p);status("Preferences saved. Your work is safe.");
+  })).catch(()=>panel.append(node("p","Support settings unavailable.")));
+ };
  completed=new Set(state.progress.lessons.filter(l=>l.complete).map(l=>l.id));
  el("futureTitle").textContent="Hi, "+p.name+"!";el("intro").hidden=true;el("futureProfiles").hidden=true;el("futureLesson").hidden=false;follow=true;el("jump").hidden=true;el("conversation").replaceChildren();if(state.lesson){el("schedule").value=state.lesson.lessonId;show(state.lesson);
  const pos=sessionStorage.getItem(scope()+"/scroll");
@@ -520,6 +556,7 @@ async function init(){try{
   const c=node("div",null,"profile-card"),b=node("button","Choose "+p.name),name=node("h2",p.name);
   const portrait=node("span",p.name[0],"avatar");portrait.setAttribute("aria-hidden","true");name.prepend(portrait);
   const info=node("details");info.append(node("summary","About "+p.name),node("p",p.description));
+  info.ontoggle=()=>{if(info.open&&!info.dataset.loaded){info.dataset.loaded="1";about(info,session,p)}};
   b.onclick=()=>run(()=>choose(p));b.disabled=!enabled;
   c.append(name,b,info);el("futureProfiles").append(c);
  }
@@ -537,6 +574,10 @@ el("backToProfiles").onclick=()=>{
  follow=true;notice.textContent="";el("futureLesson").hidden=true;log.replaceChildren();pick();
 };
 el("openLesson").onclick=()=>run(()=>open(nextPeriod(null).id));
+el("restart").onclick=()=>run(async()=>{
+ const next=await request("future/restart",{sessionId:lesson.id,revision:lesson.revision});
+ log.replaceChildren();el("message").value="";follow=true;show(next);
+});
 el("useLesson").onclick=()=>run(()=>open(el("schedule").value));
 el("nextLesson").onclick=()=>run(()=>open(nextPeriod(lesson.lessonId||lesson.lesson?.id).id));
 for(const [label,message] of [["Pictures","Show me pictures just for now"],["Short steps","Shorter steps just for now"],["A different example","Can you give me another example?"],["Take a break","I need a break"]]){

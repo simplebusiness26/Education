@@ -1,3 +1,5 @@
+import {semantic} from "../../prototype/public/semantic.mjs";
+import {generatedMath} from "./learning-proof.mjs";
 import {shape,label,evaluate,validateActivity,checkState,initial,requireValid} from "../../prototype/public/investigation.mjs";
 
 const canonical=s=>s.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
@@ -61,6 +63,7 @@ function question(e,a,independent){
   requireValid(!matches(a,initial(a),e.target));
   return {type:"activity",prompt:a.instructions,activity:a,answer:e.target,...(numeric.length?{rule:e.rule}:{})};
  }
+ if(["balance","scale"].includes(e.kind))return generatedMath(e);
  if(e.kind==="calculation"){
   shape(e,["kind","expression"]);requireValid(Array.isArray(e.expression));
   const expr=arithmetic(e.expression);
@@ -91,10 +94,10 @@ export function autonomousTurn(v,o,s,retained,checkScene){
   requireValid(v.activity===null||typeof v.activity==="object"&&v.activity&&!v.diagram);
   if(independent)requireValid(v.diagram===null&&v.activity===null);
   if(retained)requireValid(v.exercise===null&&v.activity===null);
-  const diagram=v.diagram===null?null:checkScene(v.diagram);
+  const diagram=v.diagram===null?null:v.diagram?.version===2?semantic(v.diagram):checkScene(v.diagram);
   if(diagram){
    label(diagram.title,240);label(diagram.description,1200);
-   for(const row of diagram.layers){
+   for(const row of diagram.layers||[]){
     if(row.label)label(row.label,240);
     for(const e of row.elements)if(e.type==="text")label(e.text,240);
    }
@@ -110,7 +113,7 @@ export function autonomousTurn(v,o,s,retained,checkScene){
    }
   }
   if(q.type==="choice"&&q.answer.length>=4)
-   requireValid(![text,diagram?.description,diagram?.title,...(diagram?.layers.flatMap(l=>l.elements.map(e=>e.text))||[])].some(x=>x?.toLowerCase().includes(q.answer.toLowerCase())));
+   requireValid(![text,diagram?.description,diagram?.title,...(diagram?.layers?.flatMap(l=>l.elements.map(e=>e.text))||[])].some(x=>x?.toLowerCase().includes(q.answer.toLowerCase())));
   if(!retained)Object.assign(q,{id:crypto.randomUUID(),difficulty:independent?3:2,misconception:"review-objective"});
   return {text,sourceIds:v.sourceIds,diagram,question:q,signature};
  }catch{throw Object.assign(Error("INVALID_GENERATED_TURN"),{code:"INVALID_GENERATED_TURN"})}
