@@ -1,0 +1,42 @@
+{
+  // Astra Learn v3: runs on the pilot's models (Claude via Amazon Bedrock).
+  // Separate Worker from the classic/future demo (astra-learn-demo), which is left unchanged.
+  "name": "astra-learn-v3",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-14",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  // No Workers AI binding: v3 calls Claude through Bedrock only.
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "PUPIL_STATE",
+        "class_name": "PupilState"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "PupilState"
+      ]
+    }
+  ],
+  "vars": {
+    // Off until the BEDROCK_API_KEY secret is set: `npx wrangler secret put BEDROCK_API_KEY`.
+    "ENABLE_CLAUDE": "false",
+    "BEDROCK_REGION": "eu-west-2",
+    "CLAUDE_TEACH_MODEL": "eu.anthropic.claude-sonnet-5-5",
+    "CLAUDE_CHECK_MODEL": "eu.anthropic.claude-haiku-5-5",
+    // Hard daily cap in pence (max 2000). 100 = £1 a day, about 3 Sonnet lessons.
+    "CLAUDE_DAILY_BUDGET_PENCE": "100",
+    "CLAUDE_DAILY_UNITS": "400"
+  },
+  "observability": {
+    "enabled": false
+  }
+}

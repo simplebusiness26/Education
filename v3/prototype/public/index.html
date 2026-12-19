@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Astra Learn v3 | Year 7 demonstration</title><link rel="stylesheet" href="/style.css"><script type="module" src="/app.js"></script></head>
+<body><header><div><strong>Astra Learn v3</strong><span class="sub">Individual education • Year 7</span></div><span class="tag">INVESTOR PROTOTYPE · ADULT DEMO</span></header>
+<main><section id="loading" class="panel"><h1>Experience a personalised school day</h1><p>Opening the demonstration…</p></section>
+<section id="profilePicker" class="panel" hidden><h1>Choose a pupil</h1><p>Explore the same Year 7 curriculum with four different starting profiles. All records are synthetic.</p><nav aria-label="Teaching mode"><span aria-current="page">Classic</span> <a class="secondary" href="/future.html">Future</a></nav><div id="profileCards"></div></section>
+<div id="app" hidden><div class="controls"><strong id="activeProfile"></strong><button id="changeProfile" class="secondary">Switch pupil</button><button data-page="briefing" class="secondary">Pupil profile &amp; preferences</button></div><nav aria-label="Demo sections"><button data-page="today">Timetable</button><button data-page="annual">Year 7 curriculum</button><button data-page="progress">Learning record</button><button data-page="lesson">Current lesson</button></nav><div class="notice"><span id="aiStatus">Checking teaching engine...</span><span>Synthetic adult demo · do not enter personal data · not teacher-validated</span></div>
+<section id="briefing" class="page panel" hidden><h1 id="briefingTitle">Pupil briefing</h1><div id="briefingBody"></div><form id="preferencesForm"><h2>How would you like to learn?</h2><label for="format">Explanation format</label><select id="format"></select><label for="pace">Teaching pace</label><select id="pace"></select><button type="submit">Save learning preferences</button></form><div class="controls"><button id="enterTimetable">Enter school day</button><button id="compareLesson" class="secondary">Try the fractions lesson</button></div></section>
+<section id="today" class="page panel"><h1>Your school day</h1><p>Use the demonstration calendar to move through four teaching weeks.</p><div class="controls"><button id="prevDay" aria-label="Previous school day">Previous</button><label for="day">Teaching day</label><select id="day"></select><button id="nextDay" aria-label="Next school day">Next</button></div><div id="schedule"></div></section>
+<section id="annual" class="page panel" hidden><h1>Year 7 curriculum</h1><p>An illustrative school-specific yearly plan. The first four weeks have introductory activities; later units are roadmap content only.</p><div id="annualList"></div><p><a href="https://www.gov.uk/government/publications/national-curriculum-in-england-secondary-curriculum" target="_blank" rel="noopener noreferrer">England KS3 curriculum reference</a></p></section>
+<section id="progress" class="page panel" hidden><h1>Your learning record</h1><p>This synthetic profile's record is isolated from the other demonstration pupils. Completion and repeated practice are not certified mastery.</p><div id="progressList"></div><button id="reset" class="secondary">Reset this pupil's learning record</button></section>
+<section id="lesson" class="page panel" hidden aria-label="Lesson">
+ <div class="chat-head">
+  <button id="exitLesson" aria-label="Back to timetable">←</button>
+  <div><h1 id="lessonTitle">Your tutor</h1><p id="lessonMeta"></p></div>
+  <span id="goalCount"></span>
+ </div>
+ <progress id="goalProgress" value="0" max="1"></progress>
+ <div id="learnMode" role="group" aria-label="Teaching style" hidden></div>
+ <div id="lessonBody" role="log" aria-label="Tutor conversation" aria-live="polite" tabindex="0"></div>
+ <div id="chatStatus" role="status"></div>
+ <div id="helpArea">
+  <form id="helpForm"><input id="message" aria-label="Talk to your tutor" maxlength="300" autocomplete="off" required><button id="chatSend" type="submit" aria-label="Send message">↑</button></form>
+  <div class="chat-tools"><div id="lessonPrefs"></div><button id="speak">Listen</button><button id="humanHelp">Human help</button></div>
+ </div>
+ <small class="demo-label">Authored demo · No live staff · Keep personal details private</small>
+</section>
+</div><p id="status" role="status" aria-live="polite"></p></main><footer>Prototype only. No real school staff are connected. Do not enter personal or sensitive information.</footer></body></html>
