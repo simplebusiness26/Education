@@ -1,0 +1,19 @@
+:root {
+  /* Representative samples from the approved PNG */
+  --gl-navy: #031F42;
+  --gl-turquoise: #1ED1CE;
+  --gl-gold: #FABE40;
+  --gl-white: #FFFFFF;
+
+  /* Guided-Education-Meeting.pptx */
+  --gl-ink: #10283F;
+  --gl-teal: #087F83;
+  --gl-slate: #385267;
+  --gl-paper: #F5F8FA;
+
+  --gl-font: Aptos, "Segoe UI", Arial, sans-serif;
+  --gl-display: Montserrat, var(--gl-font);
+  --gl-regular: 400;
+  --gl-bold: 700;
+  --gl-extra-bold: 800;
+}
