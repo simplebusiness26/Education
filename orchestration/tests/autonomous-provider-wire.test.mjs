@@ -149,10 +149,12 @@ test("targeted V2 fractions and diagrams have no contradictory legacy wire examp
 
 test("semantic visual explanations stay within the existing student text limit without exposing an answer",async()=>{
  const {prompt,example}=await readPrompt({subject:"Science",objectiveId:"science-1",lessonPlan:{focus:"concept"},pupilMessage:"Use a labelled diagram.",retainQuestion:true});
- assert.match(prompt,/350–450 characters/);
+ assert.match(prompt,/180–300 characters/);
  assert.match(prompt,/Hard maximum: 600 characters for text/);
  assert.match(prompt,/rewrite it shorter before returning JSON/);
  assert.match(prompt,/exactly one supplied source ID/);
+ assert.match(prompt,/No line breaks, tabs, lists, numbering or question/);
+ assert.doesNotMatch(prompt,/numbered working and one clear question|Ask for recall or ask a precise diagnostic/);
  assert.match(prompt,/do not reuse the wording or options of that question/);
  assert.equal(example.diagram.version,2);
  assert.equal(example.exercise,null);
