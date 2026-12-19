@@ -152,6 +152,8 @@ test("semantic visual explanations stay within the existing student text limit w
  assert.match(prompt,/350–450 characters/);
  assert.match(prompt,/Hard maximum: 600 characters for text/);
  assert.match(prompt,/rewrite it shorter before returning JSON/);
+ assert.match(prompt,/exactly one supplied source ID/);
+ assert.match(prompt,/do not reuse the wording or options of that question/);
  assert.equal(example.diagram.version,2);
  assert.equal(example.exercise,null);
 });
@@ -159,6 +161,8 @@ test("the independent fractions transfer wire uses an unfamiliar contextual comp
  const {prompt,example}=await readPrompt({subject:"Mathematics",objectiveId:"mathematics-1",stage:"independent",lessonPlan:{focus:"transfer"}});
  assert.match(prompt,/unfamiliar practical setting/);
  assert.match(prompt,/enter the answer and show working/);
+ assert.match(prompt,/make every numeric operand appear as a digit in the story exactly once/);
+ assert.match(prompt,/put all story details in exercise\.situation/);
  assert.deepEqual(Object.keys(example.exercise).sort(),["expression","kind","situation"]);
  assert.equal(example.exercise.kind,"calculation");
  assert.equal(example.diagram,null);
@@ -176,7 +180,9 @@ test("academic checks distinguish a symbolic first fraction concept from context
  assert.match(prompt,/Return exactly PASS or REJECT/);
  await provider.verify({...context,lessonPlan:{focus:"transfer"}});
  assert.doesNotMatch(prompt,/symbolic concept check, not the later transfer check/);
- assert.match(prompt,/formula answers that situation exactly with the right units/);
+ assert.match(prompt,/parse candidate\.question\.formula as a JSON prefix array/);
+ assert.match(prompt,/reviewer-only metadata, not a pupil-facing leak/);
+ assert.match(prompt,/not a bare computation/);
 });
 
 test("an explicit guided Science practice request supplies one graded choice without revealing its answer",async()=>{
@@ -189,3 +195,4 @@ test("an explicit guided Science practice request supplies one graded choice wit
  assert.equal(example.activity,null);
  assert.equal((await readPrompt({...options,retainQuestion:true})).example.exercise,null);
 });
+
