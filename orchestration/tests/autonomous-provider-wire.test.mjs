@@ -165,3 +165,27 @@ test("the independent fractions transfer wire uses an unfamiliar contextual comp
  assert.equal(example.activity,null);
  assert.doesNotMatch(prompt,/never a model-keyed numeric choice/);
 });
+
+test("academic checks distinguish a symbolic first fraction concept from contextual transfer",async()=>{
+ let prompt;
+ const provider=makeModelProvider(async(_m,args)=>{prompt=args.messages[0].content;return {response:"REJECT"};},"@cf/openai/gpt-oss-20b");
+ const context={...scope,subject:"Mathematics",objectiveId:"mathematics-1",stage:"independent",lessonPlan:{focus:"concept"},candidate:{question:{scale:[2,7,3]}}};
+ assert.equal(await provider.verify(context),"REJECT");
+ assert.match(prompt,/symbolic concept check, not the later transfer check/);
+ assert.match(prompt,/Reject any hints, arithmetic error, recycled question or disclosed answer/);
+ assert.match(prompt,/Return exactly PASS or REJECT/);
+ await provider.verify({...context,lessonPlan:{focus:"transfer"}});
+ assert.doesNotMatch(prompt,/symbolic concept check, not the later transfer check/);
+ assert.match(prompt,/formula answers that situation exactly with the right units/);
+});
+
+test("an explicit guided Science practice request supplies one graded choice without revealing its answer",async()=>{
+ const options={subject:"Science",objectiveId:"science-1",lessonPlan:{focus:"concept"},pupilMessage:"Give me a new question."};
+ const {prompt,example}=await readPrompt(options);
+ assert.match(prompt,/one fresh, short, curriculum-grounded guided practice question/);
+ assert.match(prompt,/do not reveal the answer in the pupil-visible text/);
+ assert.equal(example.exercise.kind,"choice");
+ assert.equal(example.diagram,null);
+ assert.equal(example.activity,null);
+ assert.equal((await readPrompt({...options,retainQuestion:true})).example.exercise,null);
+});

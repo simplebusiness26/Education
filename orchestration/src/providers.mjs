@@ -98,8 +98,19 @@ function explicitVisual(c){
  const message=typeof c.pupilMessage==="string"?c.pupilMessage:"";
  return c.stage==="guided"&&/\b(diagram|labelled graph|sketch|timeline|visual)\b/i.test(message)&&!/\b(?:no|without|avoid) (?:a |the |another )?(?:diagram|graph|sketch|timeline|visual)\b/i.test(message);
 }
+function explicitPractice(c){
+ return c.stage==="guided"&&!c.retainQuestion&&typeof c.pupilMessage==="string"&&/^(?:please )?give me a new (?:exercise|question)[.!?]?$/i.test(c.pupilMessage.trim());
+}
 function fractionConcept(c){
  return !!(c.lessonPlan&&c.stage==="independent"&&c.objectiveId==="mathematics-1"&&c.lessonPlan.focus==="concept");
+}
+function qualityAcademicContract(c){
+ if(!c.lessonPlan)return "";
+ const shared=" Check the planned focus, method, example, conceptual and transfer distinction, source provenance and computed descriptions. Reject repeated contexts, superficial swaps or paraphrases, ungrounded examples, faulty steps, mismatched units, missing requested diagrams or an answer revealed by earlier worked examples.";
+ if(fractionConcept(c)&&Array.isArray(c.candidate?.question?.scale)){
+  return shared+" This is the first, symbolic concept check, not the later transfer check. Verify that the two displayed denominators are related by the same positive integer factor applied to the numerators, and that the server's private answer is the missing numerator. A plain fraction equality with a blank and no real-world story is appropriate here. Reject any hints, arithmetic error, recycled question or disclosed answer. Do not reject simply because there is no situation or working in this independent concept item.";
+ }
+ return shared+" If a computed question proposes a real-world situation, check that the formula answers that situation exactly with the right units.";
 }
 function fractionTransfer(c){
  return !!(c.lessonPlan&&c.stage==="independent"&&c.objectiveId==="mathematics-1"&&c.lessonPlan.focus==="transfer");
@@ -107,6 +118,7 @@ function fractionTransfer(c){
 function targetedContract(c){
  if(fractionConcept(c))return "You are preparing one fresh, independent Year 7 equivalent-fractions check. Use the supplied objective and source IDs. Give no explanation, worked answer, step, hint, options or answer field. Use the scale exercise in the example exactly; no other exercise shape is valid for this call. Pick a fresh proper fraction and multiply both numerator and denominator by the same integer. The server generates and marks the question. " + autonomousWire(c);
  if(fractionTransfer(c))return "Write one independent Year 7 equivalent-fractions transfer question in an unfamiliar practical setting. Ask for one exact integer quantity. Preserve equivalent ratios, use each operand in the story exactly once, and make the exact situation answerable by the supplied computed expression. No other numeric values. No hints, answers, diagram or activity. Give one short invitation to enter the answer and show working. Use the exact calculation shape but choose a completely different scenario and fresh numbers. "+autonomousWire(c);
+ if(c.lessonPlan&&explicitPractice(c)&&c.subject!=="Mathematics")return "Offer one fresh, short, curriculum-grounded guided practice question. Use the choice shape with distinct verbal options and a single correct option. State one short invitation only; do not reveal the answer in the pupil-visible text. No visual or activity unless the pupil requests it separately. "+autonomousWire(c);
  if(c.lessonPlan&&explicitVisual(c)&&!investigationRequested(c)){
   // Do not put the old primitive-scene schema or investigation examples next to
   // the semantic request. The independent verifier still sees the entire turn.
@@ -117,11 +129,12 @@ function targetedContract(c){
 function autonomousWire(c){
  const id=c.sources?.[0]?.id||"supplied-source";
  const text="Write your checked teaching explanation here.";
- const requestedPractice=c.stage==="guided"&&typeof c.pupilMessage==="string"&&/^(?:please )?give me a new (?:exercise|question)[.!?]?$/i.test(c.pupilMessage.trim());
+ const requestedPractice=explicitPractice(c);
  const integerCheck=!c.retainQuestion&&c.objectiveId==="mathematics-2"&&(c.stage==="independent"||requestedPractice);
  const fractionCheck=fractionConcept(c);
- const exercise=c.retainQuestion?null:fractionTransfer(c)?{kind:"calculation",expression:["/",["*",4,30],10],situation:"A print shop uses 4 sheets of blue card in every pack of 10. How many blue sheets are in a pack of 30 if the proportion stays the same?"}:fractionCheck?{kind:"scale",top:2,bottom:7,factor:3}:integerCheck?{kind:"calculation",expression:["+",-4,6]}:c.stage==="independent"?{kind:"choice",prompt:"New conceptual question on the objective?",options:["First verbal option","Second verbal option"],answer:"First verbal option"}:null;
- const diagram=c.stage==="independent"||integerCheck?null:{format:"c1",width:360,height:180,title:"Replace with title",description:"Explain the actual relationships shown.",marks:[["rect",24,30,80,48],["text",24,115,"Relevant label"]]};
+ const verbalPractice=!!(c.lessonPlan&&requestedPractice&&c.subject!=="Mathematics");
+ const exercise=c.retainQuestion?null:fractionTransfer(c)?{kind:"calculation",expression:["/",["*",4,30],10],situation:"A print shop uses 4 sheets of blue card in every pack of 10. How many blue sheets are in a pack of 30 if the proportion stays the same?"}:fractionCheck?{kind:"scale",top:2,bottom:7,factor:3}:integerCheck?{kind:"calculation",expression:["+",-4,6]}:(c.stage==="independent"||verbalPractice)?{kind:"choice",prompt:"New conceptual question on the objective?",options:["First verbal option","Second verbal option"],answer:"First verbal option"}:null;
+ const diagram=c.stage==="independent"||integerCheck||verbalPractice?null:{format:"c1",width:360,height:180,title:"Replace with title",description:"Explain the actual relationships shown.",marks:[["rect",24,30,80,48],["text",24,115,"Relevant label"]]};
  const result={text,sourceIds:[id],diagram,exercise,activity:null};
  const visual=explicitVisual(c);
  const semanticVisual=Boolean(c.lessonPlan&&visual);
@@ -202,7 +215,7 @@ export function makeModelProvider(run,model,{onTeachDispatch}={}){
  const call=(prompt,payload)=>{
  const generating=prompt===generativeTeacher||prompt===whiteboardTeacher;
  const system=payload.autonomous&&prompt===whiteboardTeacher?(targetedContract(payload)||teachingContract(payload)+(investigationRequested(payload)?compactSceneRules.split(" For an activity,")[0]:compactSceneRules)+autonomousWire(payload)+qualityContract(payload)):
-  payload.autonomous&&prompt===generativeAcademic?autonomousReview()+(payload.lessonPlan?" Check that the calculation formula answers its situation exactly with the right units. Check the planned focus, method, example, conceptual and transfer distinction, source provenance and computed descriptions. Reject repeated contexts, superficial swaps or paraphrases, ungrounded examples, faulty steps, mismatched units, missing requested diagrams or an answer revealed by earlier worked examples.":""):
+  payload.autonomous&&prompt===generativeAcademic?autonomousReview()+qualityAcademicContract(payload):
   prompt===whiteboardTeacher?prompt+whiteboardContract(payload):prompt===generativeTeacher?prompt+lessonContract(payload):prompt===generativeAcademic&&payload.whiteboardVersion===1?prompt+" For a v1 scene reconstruct the meaning of shapes, arrows, coordinates, text, layers and description; check relationships, labels, concept and sources. Reject inconsistent geometry, uncertain facts and any answer leakage.":prompt;
  // Request native JSON for guided outputs and V2 independent assessments. The existing parser,
  // structure check, academic reviewer and safety filter still decide admission.
