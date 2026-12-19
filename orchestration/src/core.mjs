@@ -240,7 +240,7 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
   for(const role of routes){for(let attempt=0;attempt<(autonomous?3:2);attempt++){
    try{
     rejection="provider-or-format";await ensureCredits(ctx,packageUnits(role));
-    const g=await invoke(role,"teach",attempt?{...context,repairComponent:repair?"diagram":undefined,previousFailure:context.lastFailure,...(academicRetry?{retryAcademic:true}:{}),...(!academicRetry||formatRetry?{retryFormat:true}:{})}:context,ctx,trace);
+    const g=await invoke(role,"teach",attempt?{...context,repairComponent:repair?"diagram":undefined,previousFailure:context.lastFailure,...(context.validationCheck?{validationCheck:context.validationCheck}:{}),...(academicRetry?{retryAcademic:true}:{}),...(!academicRetry||formatRetry?{retryFormat:true}:{})}:context,ctx,trace);
     rejection="invalid-lesson-shape";
     let candidate;
     try{
@@ -290,7 +290,7 @@ export function createOrchestrator({auth,curriculum,schedule,store,budget,regist
      const codes=["INVALID_GENERATED_TURN","INVALID_GENERATED_EXERCISE","INVALID_FRACTION_EXERCISE","INVALID_GENERATED_DIAGRAM","MISSING_DIAGRAM","REPEATED_OR_EXHAUSTED_EXERCISE","EXPLANATION_NOT_CHANGED"];
      if(codes.includes(error.code))rejection=error.code.toLowerCase().replaceAll("_","-");else if(error instanceof SyntaxError||error.message==="EMPTY_MODEL_RESPONSE")rejection="invalid-model-output";
      if(!codes.includes(error.code)&&!(error instanceof SyntaxError)&&error.message!=="EMPTY_MODEL_RESPONSE")break;
-     if(autonomous){context.lastFailure=rejection;if(formatRetry)break;formatRetry=true;}
+     if(autonomous){context.lastFailure=rejection;context.validationCheck=error.validationCheck;if(formatRetry)break;formatRetry=true;}
     }
   }}
   throw Object.assign(fail("GENERATIVE_TEACHING_UNAVAILABLE"),{rejection});

@@ -196,3 +196,23 @@ test("an explicit guided Science practice request supplies one graded choice wit
  assert.equal((await readPrompt({...options,retainQuestion:true})).example.exercise,null);
 });
 
+
+test("a retained visual retry repairs overlap without receiving a private answer",async()=>{
+ const {prompt,example}=await readPrompt({subject:"Science",objectiveId:"science-1",lessonPlan:{focus:"concept"},pupilMessage:"Use a labelled diagram.",retainQuestion:true,retryFormat:true,validationCheck:"retained-answer-overlap"});
+ assert.match(prompt,/Do not guess or name any answer option/);
+ assert.match(prompt,/analogy from a different setting/);
+ assert.equal(example.exercise,null);
+ assert.equal(example.activity,null);
+});
+
+test("retained diagram validation reports a private reason code without weakening the answer guard",async()=>{
+ const {autonomousTurn}=await import("../src/autonomous.mjs");
+ const scope={sources:[{id:"ref"}]},state={stage:"guided"};
+ const held={id:"locked",type:"choice",prompt:"Which name is used in the original activity?",answer:"Plasma",options:["Plasma","Steam"]};
+ const v={text:"Compare a suitcase that contains a smaller zipped bag.",sourceIds:["ref"],diagram:{version:2,panels:[{kind:"structure",data:["Suitcase","Small bag"]}]},exercise:null,activity:null};
+ const good=autonomousTurn(v,scope,state,held,()=>{throw Error("unexpected primitive call")});
+ assert.equal(good.question,held);
+ assert.equal(good.diagram.version,2);
+ assert.throws(()=>autonomousTurn({...v,text:"The answer is plasma."},scope,state,held),e=>e.code==="INVALID_GENERATED_TURN"&&e.validationCheck==="retained-answer-overlap"&&!JSON.stringify(e).includes("plasma"));
+ assert.throws(()=>autonomousTurn({...v,exercise:{}},scope,state,held),e=>e.code==="INVALID_GENERATED_TURN"&&e.validationCheck==="retained-siblings");
+});
