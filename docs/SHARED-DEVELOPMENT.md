@@ -781,3 +781,6 @@ Verified both versions of the dyslexia paragraph in the meeting-pack README. Jam
 
 ### Dot — 19 December 2026, single-paragraph diagram repair
 - Exact isolated candidate `f5428146a662e6e73553166a1359e49f6f3a28f8`, bridge `474df30a183d02f641b27608599bf4aa443ea691`: removed competing guided/new-question instructions while preserving the semantic schema and all academic, safety, retention and length checks. 156 native tests passed. Actual Science used one checked guided question and preserved it. Both attempted responses stayed within 600 characters and matched approved source ID. First semantic diagram failed shape; retry passed shape but the combined turn still failed before academic verification. No diagram shown and production unchanged. Next: reproduce malformed-first-diagram repair and instrument a synthetic-only terminal reason, then make the repair prompt explicitly refer to the saved explanation used by the merger. Do not count structural pass as accepted teaching or retry blindly.
+
+### Craig (via Claude) — 19 December 2026, Oak base and teacher checks
+- Founder approved BUILD-PLAN.md section "Oak curriculum base and teacher lesson checks" (O1–O3) and the matching DECISIONS.md entry. Planning only: no code, tests, assignments or deployment until Craig's START. Video notes for the next update video added in docs/VIDEO-NOTES.md.
