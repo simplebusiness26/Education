@@ -397,7 +397,7 @@ function render(s){
   const current=s.lessonId||s.lesson?.id;
   if(s.complete)completed.add(current);
   const next=periods.some(l=>l.id===current)?nextPeriod(current):null;
-  el("nextLesson").textContent=next?"Next lesson · "+next.subject:"End of timetable";
+  el("nextLesson").textContent=next?"Next lesson · "+[next.subject,next.title].filter(Boolean).join(" · "):"End of timetable";
   el("nextLesson").hidden=!next;
  }
  if(s.human){el("conversation").append(node("p","This is a supervised, human-led activity. It is not marked complete by AI."));return;}

@@ -146,3 +146,22 @@ test("targeted V2 fractions and diagrams have no contradictory legacy wire examp
  assert.doesNotMatch(v.prompt,/Scene \(c1\): exact keys|Guided investigation:/);
  assert.equal(v.example.diagram.version,2);
 });
+
+test("semantic visual explanations stay within the existing student text limit without exposing an answer",async()=>{
+ const {prompt,example}=await readPrompt({subject:"Science",objectiveId:"science-1",lessonPlan:{focus:"concept"},pupilMessage:"Use a labelled diagram.",retainQuestion:true});
+ assert.match(prompt,/350–450 characters/);
+ assert.match(prompt,/Hard maximum: 600 characters for text/);
+ assert.match(prompt,/rewrite it shorter before returning JSON/);
+ assert.equal(example.diagram.version,2);
+ assert.equal(example.exercise,null);
+});
+test("the independent fractions transfer wire uses an unfamiliar contextual computed question",async()=>{
+ const {prompt,example}=await readPrompt({subject:"Mathematics",objectiveId:"mathematics-1",stage:"independent",lessonPlan:{focus:"transfer"}});
+ assert.match(prompt,/unfamiliar practical setting/);
+ assert.match(prompt,/enter the answer and show working/);
+ assert.deepEqual(Object.keys(example.exercise).sort(),["expression","kind","situation"]);
+ assert.equal(example.exercise.kind,"calculation");
+ assert.equal(example.diagram,null);
+ assert.equal(example.activity,null);
+ assert.doesNotMatch(prompt,/never a model-keyed numeric choice/);
+});
